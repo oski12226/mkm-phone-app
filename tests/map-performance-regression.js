@@ -5,12 +5,15 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 const {performance} = require("node:perf_hooks");
+const polishTextCollator = new Intl.Collator("pl",{numeric:true,sensitivity:"base"});
+const comparePolishText = (a,b) => polishTextCollator.compare(String(a ?? ""),String(b ?? ""));
 
 const ITERATIONS = 20;
 const WARMUP_RUNS = 3;
 const VEHICLE_COUNT = 219;
 const STOP_COUNT = 1000;
 const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+assert.match(html, /<b id="appVersion">1\.1<\/b>/, "The information page should display app version 1.1");
 
 function extractSection(startMarker, endMarker) {
   const start = html.indexOf(startMarker);
@@ -345,6 +348,7 @@ function makeListHarness() {
     vehicleElementsByList: new Map(),
     selectedVehicle: null,
     vehicleSortMode: "line",
+    comparePolishText,
     getMapFilterSignature: () => "",
     getMapFilteredVehicles: () => context.vehicles,
     getId: vehicle => vehicle.id,
@@ -459,6 +463,25 @@ function verifyVehicleListReuse() {
   context.renderList("search","vehicleList","count");
   assert.ok(element.classList.contains("selected"), "Existing list elements should reflect vehicle selection");
   assert.equal(elements.get("count").textContent,"219 wyników");
+  context.vehicles=[
+    {id:"line-10",route:"10",direction:"Letnica",fleetNumber:"10",type:"Autobus"},
+    {id:"line-2",route:"2",direction:"Letnica",fleetNumber:"2",type:"Autobus"}
+  ];
+  context.vehiclesRevision++;
+  context.renderList("search","vehicleList","count");
+  assert.deepEqual(
+    elements.get("vehicleList").children.map(item=>item._vehicleFields.line.textContent),
+    ["2","10"],
+    "Numeric-aware line sorting should preserve natural route order"
+  );
+}
+
+function measureVehicleListRendering() {
+  const {context}=makeListHarness();
+  return measure(()=>{
+    context.vehiclesRevision++;
+    context.renderList("search","vehicleList","count");
+  });
 }
 
 function verifyMapFilterCache() {
@@ -477,6 +500,7 @@ function verifyMapFilterCache() {
     vehicles,
     vehiclesRevision:1,
     vehicleDatabaseRevision:0,
+    comparePolishText,
     mapFilteredVehiclesCacheKey:"",
     mapFilteredVehiclesCache:[],
     getVehicleRoute:vehicle=>vehicle.route,
@@ -490,6 +514,11 @@ function verifyMapFilterCache() {
   const all=context.getMapFilteredVehicles();
   assert.equal(all.length,3);
   assert.equal(context.getMapFilteredVehicles(),all,"Unchanged filters and feed should reuse the filtered fleet");
+  assert.deepEqual(
+    Array.from(context.getMapFilterValues({getValue:vehicle=>vehicle.route})),
+    ["149","T8"],
+    "Map filter options should retain sorted unique routes"
+  );
   controls.get("mapFilterLine").value="T8";
   controls.get("mapFilterDirection").value="Stogi";
   controls.get("mapFilterType").value="Autobus";
@@ -500,6 +529,13 @@ function verifyMapFilterCache() {
   vehicles[0].route="149";
   context.vehiclesRevision++;
   assert.notEqual(context.getMapFilteredVehicles(),filtered,"A new feed revision should invalidate filter results");
+  context.vehicles=[{route:"10"},{route:"2"}];
+  context.vehiclesRevision++;
+  assert.deepEqual(
+    Array.from(context.getMapFilterValues({getValue:vehicle=>vehicle.route})),
+    ["2","10"],
+    "Numeric-aware sorting should also preserve natural map-filter order"
+  );
 }
 
 async function verifyGtfsShapeStreaming() {
@@ -539,6 +575,7 @@ async function main() {
   verifyMapFilterCache();
   await verifyGtfsShapeStreaming();
 
+  const vehicleListMedianMs=measureVehicleListRendering();
   context.gtfs.stops = makeStops(STOP_COUNT);
   const indexedStops=context.getStopsInBounds({south:54.3,north:54.35,west:18.45,east:18.5});
   const bruteForceStops=context.gtfs.stops.filter(stop=>
@@ -581,7 +618,7 @@ async function main() {
   const stopClusterMedianMs = measure(() => context.renderStopMarkers());
   harness.setZoom(19);
   const maxZoomStopMedianMs = measure(() => context.renderStopMarkers());
-  const medians=[updateMapMedianMs,stopClusterMedianMs,maxZoomStopMedianMs];
+  const medians=[updateMapMedianMs,stopClusterMedianMs,maxZoomStopMedianMs,vehicleListMedianMs];
   assert.ok(medians.every(value=>value<1000/30),"Map rendering medians should fit within the 30 FPS frame budget");
 
   const result = {
@@ -595,7 +632,8 @@ async function main() {
     medianMilliseconds: {
       updateMap: updateMapMedianMs,
       renderStopClustersZoom12: stopClusterMedianMs,
-      renderStopClustersMaxZoom: maxZoomStopMedianMs
+      renderStopClustersMaxZoom: maxZoomStopMedianMs,
+      renderVehicleList: vehicleListMedianMs
     },
     frameBudgetMilliseconds: {
       fps60: 1000 / 60,
@@ -605,12 +643,14 @@ async function main() {
       fps60: Object.fromEntries([
         ["updateMap",updateMapMedianMs],
         ["renderStopClustersZoom12",stopClusterMedianMs],
-        ["renderStopClustersMaxZoom",maxZoomStopMedianMs]
+        ["renderStopClustersMaxZoom",maxZoomStopMedianMs],
+        ["renderVehicleList",vehicleListMedianMs]
       ].map(([name,value])=>[name,value<1000/60])),
       fps30: Object.fromEntries([
         ["updateMap",updateMapMedianMs],
         ["renderStopClustersZoom12",stopClusterMedianMs],
-        ["renderStopClustersMaxZoom",maxZoomStopMedianMs]
+        ["renderStopClustersMaxZoom",maxZoomStopMedianMs],
+        ["renderVehicleList",vehicleListMedianMs]
       ].map(([name,value])=>[name,value<1000/30]))
     },
     operations: counters
