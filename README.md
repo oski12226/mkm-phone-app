@@ -17,7 +17,7 @@ W sekcji „Informacje” aplikacja wyświetla:
 - Autor: oski12226
 - Stworzone przy pomocy GitHub Copilot
 
-Bieżąca wersja Android to 1.3.1.
+Bieżąca wersja Android to 1.0
 
 ## Uruchomienie w przeglądarce
 
