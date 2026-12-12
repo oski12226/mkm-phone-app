@@ -10,6 +10,15 @@ Gdańsk Transit to aplikacja do śledzenia komunikacji miejskiej w Gdańsku. Pok
 - Szczegóły pojazdu z danymi operatora, marki, modelu i rocznika.
 - Lokalna baza ZTM obejmująca 503 rekordy; aplikacja może korzystać z niej bez połączenia z siecią, a brakujące informacje uzupełnia danymi bieżącymi.
 
+## Informacje w aplikacji
+
+W sekcji „Informacje” aplikacja wyświetla:
+
+- Autor: oski12226
+- Stworzone przy pomocy GitHub Copilot
+
+Bieżąca wersja Android to 1.3.1.
+
 ## Uruchomienie w przeglądarce
 
 Wymagany jest dostęp do sieci dla map Leaflet i bieżących danych pojazdów. Z katalogu głównego projektu uruchom prosty serwer HTTP:
