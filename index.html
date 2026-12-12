@@ -1,0 +1,2947 @@
+
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#080f1c">
+<title>Gdańsk Transit</title>
+
+<link rel="stylesheet"
+href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+<style>
+:root {
+  --bg:#080f1c;
+  --panel:#101d30;
+  --panel2:#14243a;
+  --border:#243650;
+  --blue:#258cff;
+  --cyan:#36d5ed;
+  --text:#f1f6ff;
+  --muted:#91a4bd;
+  --green:#37d99a;
+  --orange:#ffb454;
+  --red:#ff737d;
+}
+
+* {box-sizing:border-box}
+
+body {
+  margin:0;
+  background:var(--bg);
+  color:var(--text);
+  font-family:Arial,sans-serif;
+}
+
+button,input {font:inherit}
+
+button {cursor:pointer}
+
+.app {
+  display:grid;
+  grid-template-columns:245px minmax(0,1fr);
+  min-height:100vh;
+}
+
+/* SIDEBAR */
+
+.sidebar {
+  background:#091321;
+  border-right:1px solid var(--border);
+  padding:24px 16px;
+}
+
+.logo {
+  font-size:19px;
+  font-weight:900;
+  margin-bottom:35px;
+  letter-spacing:1px;
+}
+
+.logo span {color:var(--blue)}
+
+.nav-title {
+  color:#637a98;
+  font-size:11px;
+  margin:20px 10px 10px;
+}
+
+.nav button {
+  width:100%;
+  border:0;
+  background:transparent;
+  color:var(--muted);
+  text-align:left;
+  padding:13px;
+  border-radius:10px;
+  margin-bottom:5px;
+  transition:.2s;
+}
+
+.nav button:hover,
+.nav button.active {
+  background:#162b45;
+  color:white;
+}
+
+.nav button.active {
+  box-shadow:inset 3px 0 var(--blue);
+}
+
+/* MAIN */
+
+main {
+  padding:27px;
+  min-width:0;
+}
+
+.header {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:15px;
+  margin-bottom:25px;
+}
+
+.header h1 {
+  margin:0;
+  font-size:29px;
+}
+
+.subtitle {
+  color:var(--muted);
+  margin-top:7px;
+  font-size:13px;
+}
+
+.header-right {
+  display:flex;
+  align-items:center;
+  gap:10px;
+}
+
+.live {
+  background:#102c2b;
+  color:var(--green);
+  border:1px solid #20594d;
+  padding:10px 13px;
+  border-radius:30px;
+  font-size:12px;
+  white-space:nowrap;
+}
+
+.refresh {
+  border:0;
+  background:var(--blue);
+  color:white;
+  padding:11px 15px;
+  border-radius:9px;
+  font-weight:bold;
+}
+
+.refresh:hover {background:#1474dc}
+
+/* STATS */
+
+.stats {
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:14px;
+  margin-bottom:20px;
+}
+
+.stat {
+  background:linear-gradient(140deg,#14263e,#0e1a2b);
+  border:1px solid var(--border);
+  padding:18px;
+  border-radius:15px;
+}
+
+.stat small {color:var(--muted)}
+
+.stat h2 {
+  font-size:29px;
+  margin:12px 0 0;
+}
+
+/* PANELS */
+
+.panel {
+  background:var(--panel);
+  border:1px solid var(--border);
+  border-radius:15px;
+  overflow:hidden;
+  min-width:0;
+}
+
+.panel-header {
+  padding:17px;
+  border-bottom:1px solid var(--border);
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:10px;
+}
+
+.panel-header h3 {
+  margin:0;
+  font-size:16px;
+}
+.details-close {margin-left:auto;width:30px;height:30px;flex:0 0 30px;border:1px solid var(--border);border-radius:8px;background:var(--panel2);color:var(--text);font-size:20px;line-height:1;cursor:pointer;display:grid;place-items:center}
+.details-close:hover {background:#8b2d3b;color:#fff;border-color:#8b2d3b}
+.vehicle-next-stops {grid-column:1/-1;min-width:0}
+
+
+.panel-header small {color:var(--muted)}
+
+.content {
+  display:grid;
+  grid-template-columns:minmax(0,1.5fr) minmax(280px,1fr);
+  gap:17px;
+}
+
+/* MAP */
+
+.content > .panel:first-child {
+  display:flex;
+  flex-direction:column;
+}
+
+#map {
+  flex:1;
+  min-height:530px;
+  height:auto;
+  width:100%;
+  background:#122238;
+}
+
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  background:#14243a;
+  color:white;
+}
+
+.leaflet-popup-content {line-height:1.7}
+
+/* VEHICLES */
+
+.list-wrapper {padding:13px}
+
+.search {
+  width:100%;
+  background:#0b1727;
+  border:1px solid var(--border);
+  color:white;
+  padding:13px;
+  outline:none;
+  border-radius:9px;
+  margin-bottom:12px;
+}
+
+.search:focus {border-color:var(--blue)}
+.content > .panel:first-child {overflow:hidden;border-radius:15px;isolation:isolate}
+.stop-search-wrap {padding:9px 10px;background:var(--panel);box-sizing:border-box;position:relative;z-index:500}
+.stop-search-wrap .search {display:block;width:100%;box-sizing:border-box;margin:0;border-radius:10px;padding:11px 13px;min-height:40px}
+.map-filters {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:9px 10px;background:var(--panel);border-bottom:1px solid var(--border)}
+.map-filter {display:flex;flex-direction:column;gap:4px;min-width:0;color:var(--muted);font-size:11px}
+.map-filter select {width:100%;min-width:0;height:35px;padding:5px 8px;border:1px solid var(--border);border-radius:8px;background:#0b1727;color:var(--text);font:inherit;font-size:12px}
+.map-filter-footer {grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.map-filter-footer small {color:var(--muted)}
+.map-filter-clear {border:1px solid var(--border);border-radius:8px;padding:6px 10px;background:var(--panel2);color:var(--text);font-size:12px}
+.map-filter-clear:disabled {opacity:.5;cursor:default}
+#stopSearchResults {position:relative;z-index:1000;max-height:220px;overflow-y:auto}
+#stopSearchResults:empty {display:none}
+#stopSearchResults:not(:empty) {margin-top:6px;border:1px solid var(--border);border-radius:9px;background:var(--panel);overflow:hidden;box-shadow:0 5px 16px #0005}
+#map {border-radius:0 0 14px 14px;overflow:hidden;clip-path:inset(0 round 0 0 14px 14px);touch-action:pan-x pan-y}
+#map .leaflet-marker-icon {touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#map .leaflet-marker-icon > div {pointer-events:auto}
+#map .leaflet-marker-pane {z-index:650}
+.stop-marker {width:24px;height:24px;display:flex;align-items:center;justify-content:center;background:transparent;color:#172033;font-size:21px;line-height:1;text-shadow:0 0 2px #fff,0 1px 4px #0009}
+.stop-cluster-icon {background:transparent;border:0}
+.stop-cluster-count {width:44px;height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;box-sizing:border-box;border:2px solid #fff;border-radius:50%;background:#f4c542;color:#172033;font-weight:900;font-variant-numeric:tabular-nums;box-shadow:0 2px 8px #0009}
+.stop-cluster-emoji {font-size:17px;line-height:17px}
+.stop-cluster-number {font-size:12px;line-height:13px}
+.vehicle-next-stops {margin-top:14px;padding-top:12px;border-top:1px solid var(--border)}
+.vehicle-next-stops h4 {margin:0 0 9px;font-size:13px}
+.vehicle-next-row {display:grid;grid-template-columns:54px minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);font-size:12px}
+.vehicle-next-time {font-weight:800;color:#9fcaff;font-variant-numeric:tabular-nums}
+.vehicle-next-name {min-width:0;overflow-wrap:anywhere}
+.vehicle-next-count {color:var(--muted);white-space:nowrap;font-size:11px}
+.vehicle-next-note {font-size:12px;color:var(--muted);padding:5px 0}
+.stop-popup-title {font-weight:800;font-size:14px;margin-bottom:7px}
+.stop-departures {max-height:220px;overflow:auto;min-width:210px}
+.stop-departure {display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-top:1px solid #34445b;font-size:12px}
+.stop-departure strong {color:#9fcaff;font-variant-numeric:tabular-nums}
+.stop-muted {color:#a9b8cc;font-size:12px}
+.stop-result {cursor:pointer;padding:7px 10px;border-bottom:1px solid var(--border);font-size:12px}
+.stop-result:hover {background:#1a304b}
+
+.sort-controls {display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin:0 0 12px;color:var(--muted);font-size:12px}
+.sort-button {border:1px solid var(--border);background:#0b1727;color:var(--muted);padding:8px 10px;border-radius:8px;font-size:12px;transition:.2s}
+.sort-button:hover {border-color:var(--blue);color:white}
+.sort-button.active {background:#164b7d;border-color:#2679bd;color:white}
+
+
+.vehicles {
+  max-height:465px;
+  overflow:auto;
+}
+
+.vehicle {
+  display:flex;
+  align-items:center;
+  gap:12px;
+  padding:14px 10px;
+  border-bottom:1px solid var(--border);
+  cursor:pointer;
+  border-radius:8px;
+}
+
+.vehicle:hover,
+.vehicle.selected {background:#1a304b}
+
+.line {
+  background:#164b7d;
+  border:1px solid #2679bd;
+  padding:11px;
+  min-width:46px;
+  text-align:center;
+  border-radius:9px;
+  font-weight:bold;
+}
+
+.vehicle-database {
+  display:block;
+  margin-top:5px;
+  color:var(--muted);
+  font-size:11px;
+}
+.vehicle-database-notice {
+  padding:12px;
+  border:1px solid var(--border);
+  border-radius:10px;
+  background:var(--panel2);
+  color:var(--muted);
+  font-size:12px;
+  line-height:1.6;
+}
+.vehicle-database-notice a {color:#9fcaff}
+.vehicle-info {
+  flex:1;
+  min-width:0;
+}
+
+.vehicle-info strong {
+  display:block;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+
+.vehicle-info small {
+  color:var(--muted);
+  display:block;
+  margin-top:5px;
+}
+
+.delay {
+  color:var(--green);
+  font-size:12px;
+  white-space:nowrap;
+}
+
+.delay.late {color:var(--orange)}
+
+.empty {
+  padding:25px;
+  text-align:center;
+  color:var(--muted);
+}
+
+/* DETAILS */
+
+.details {
+  padding:17px;
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:12px;
+}
+
+.detail {
+  background:var(--panel2);
+  border:1px solid var(--border);
+  border-radius:12px;
+  padding:16px;
+  min-width:0;
+}
+
+.detail small {color:var(--muted)}
+
+.detail strong {
+  display:block;
+  font-size:18px;
+  margin-top:8px;
+  min-width:0;
+  overflow-wrap:break-word;
+  word-break:normal;
+}
+.detail-direction strong {overflow-wrap:normal;word-break:normal}
+
+.bottom {
+  margin-top:18px;
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:17px;
+}
+
+.info {
+  padding:17px;
+  color:var(--muted);
+  font-size:13px;
+  line-height:1.8;
+}
+
+.status-ok {color:var(--green)}
+.status-error {color:var(--red)}
+
+.duty-toolbar {
+  display:grid;
+  grid-template-columns:minmax(180px,1fr) auto minmax(160px,210px);
+  align-items:center;
+  gap:12px;
+}
+.duty-toolbar .search {margin:0}
+.duty-date-label {color:var(--muted);font-size:13px}
+.duty-lines {margin-top:15px}
+.duty-line {border:1px solid var(--border);border-radius:11px;margin-bottom:9px;overflow:hidden;background:#0d1a2b}
+.duty-line-button,.duty-task-button {width:100%;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 16px;background:transparent;color:var(--text);border:0;text-align:left}
+.duty-line-button:hover,.duty-task-button:hover {background:#1a304b}
+.duty-line-name {font-weight:800;font-size:16px}
+.duty-line-meta,.duty-task-meta {color:var(--muted);font-size:12px}
+.duty-task-list {border-top:1px solid var(--border);padding:5px 10px 10px 22px;background:#0a1524}
+.duty-task-button {padding:10px 12px;border-bottom:1px solid #1c2b40;border-radius:7px}
+.duty-task-button.active {background:#183554}
+.duty-detail-panel {margin-top:18px}
+.duty-trip {padding:15px 17px;border-bottom:1px solid var(--border)}
+.duty-trip:last-child {border-bottom:0}
+.duty-trip-collapsible > summary {list-style:none;cursor:pointer}
+.duty-trip-collapsible > summary::-webkit-details-marker {display:none}
+.duty-trip-collapsible[open] > summary {border-bottom:1px solid var(--border)}
+.duty-trip-collapsible .duty-stop {min-height:28px}
+.duty-detail-panel {overflow:hidden}
+@media(max-width:600px) {
+  .duty-trip-head {align-items:flex-start;flex-direction:column;gap:5px}
+  .duty-trip {padding:12px 10px}
+  .duty-stop {grid-template-columns:62px minmax(0,1fr);overflow-wrap:anywhere}
+  .duty-line-button,.duty-task-button {min-height:46px}
+}
+.duty-trip-head {display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:10px}
+.duty-trip-head strong {font-size:14px}
+.duty-trip-head span {font-size:12px;color:var(--muted)}
+.duty-stop {display:grid;grid-template-columns:58px minmax(0,1fr);gap:10px;padding:5px 0;font-size:13px}
+.duty-stop-time {font-variant-numeric:tabular-nums;color:#9fcaff;font-weight:700}
+.duty-stop-name {color:var(--text)}
+.duty-empty {padding:22px;color:var(--muted);text-align:center}
+@media(max-width:700px) {
+  .duty-toolbar {grid-template-columns:1fr}
+  .duty-date-label {margin-top:5px}
+}
+
+/* PAGE VISIBILITY */
+
+.page {display:none}
+.page.active {display:block}
+
+/* MOBILE */
+
+@media(max-width:1050px) {
+  .app {grid-template-columns:195px minmax(0,1fr)}
+  .content {grid-template-columns:1fr}
+}
+
+@media(max-width:700px) {
+  .app {display:block}
+
+  .sidebar {
+    padding:13px;
+    border-right:0;
+    border-bottom:1px solid var(--border);
+  }
+
+  .logo {margin-bottom:12px}
+  .nav-title {display:none}
+
+  .nav {
+    display:flex;
+    overflow-x:auto;
+    gap:4px;
+  }
+
+  .nav button {
+    width:auto;
+    white-space:nowrap;
+    margin:0;
+    font-size:12px;
+  }
+
+  main {padding:16px 12px}
+
+  .header {align-items:flex-start}
+  .header h1 {font-size:23px}
+
+  .header-right {
+    flex-direction:column;
+    align-items:flex-end;
+  }
+
+  .stats {
+    grid-template-columns:1fr 1fr;
+    gap:9px;
+  }
+
+  .stat {padding:13px}
+  .stat h2 {font-size:24px}
+
+  #map {height:390px}
+
+  .bottom {grid-template-columns:1fr}
+
+  .details {gap:9px}
+  .map-filters {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+@media(max-width:420px) {
+  .details {grid-template-columns:1fr}
+}
+</style>
+</head>
+
+<body>
+
+<div class="app">
+
+<aside class="sidebar">
+
+<div class="logo">✦ GDAŃSK <span>TRANSIT</span></div>
+
+<div class="nav-title">MENU GŁÓWNE</div>
+
+<div class="nav">
+
+<button class="active" data-page="map">
+🗺️ Mapa pojazdów
+</button>
+
+<button data-page="vehicles">
+🚌 Wszystkie pojazdy
+</button>
+
+<button data-page="duties">
+📋 Rozkłady brygadowe
+</button>
+
+<button data-page="info">
+ℹ️ Informacje
+</button>
+
+</div>
+</aside>
+
+<main>
+
+<header class="header">
+
+<div>
+<h1 id="pageTitle">Mapa pojazdów</h1>
+<div class="subtitle">Transport publiczny · Gdańsk</div>
+</div>
+
+<div class="header-right">
+<div class="live" id="connection">● Łączenie...</div>
+<button class="refresh" id="refresh">↻ Odśwież</button>
+</div>
+
+</header>
+
+<!-- WIDOK MAPY -->
+
+<section class="page active" id="page-map">
+
+<div class="stats">
+
+<div class="stat">
+<small>🚌 Aktywne pojazdy</small>
+<h2 id="total">—</h2>
+</div>
+
+<div class="stat">
+<small>🚋 Tramwaje</small>
+<h2 id="trams">—</h2>
+</div>
+
+<div class="stat">
+<small>🚍 Autobusy</small>
+<h2 id="buses">—</h2>
+</div>
+
+<div class="stat">
+<small>🔀 Linie w ruchu</small>
+<h2 id="routes">—</h2>
+</div>
+
+<div class="stat">
+<small>⏱️ Opóźnione</small>
+<h2 id="late">—</h2>
+</div>
+
+</div>
+
+<div class="content">
+
+<section class="panel">
+
+<div class="panel-header">
+<h3>🗺️ Mapa na żywo</h3>
+<small id="mapCount">0 pojazdów</small>
+</div>
+
+<div class="stop-search-wrap"><input class="search" id="stopSearch" placeholder="Szukaj przystanku..." aria-label="Szukaj przystanku"><div id="stopSearchResults"></div></div>
+<div class="map-filters" id="mapFilters" aria-label="Filtry pojazdów na mapie">
+  <label class="map-filter" for="mapFilterLine">Linia<select id="mapFilterLine"><option value="">Wszystkie linie</option></select></label>
+  <label class="map-filter" for="mapFilterDirection">Kierunek<select id="mapFilterDirection"><option value="">Wszystkie kierunki</option></select></label>
+  <label class="map-filter" for="mapFilterType">Typ pojazdu<select id="mapFilterType"><option value="">Wszystkie typy</option></select></label>
+  <label class="map-filter" for="mapFilterOperator">Przewoźnik<select id="mapFilterOperator"><option value="">Wszyscy przewoźnicy</option></select></label>
+  <div class="map-filter-footer">
+    <small id="mapFilterCount" aria-live="polite">Wszystkie aktywne pojazdy</small>
+    <button type="button" class="map-filter-clear" id="clearMapFilters" disabled>Wyczyść</button>
+  </div>
+</div>
+<div id="map"></div>
+
+</section>
+
+<section class="panel">
+
+<div class="panel-header">
+<h3>📊 Szczegóły pojazdu</h3>
+<button type="button" id="closeVehicleDetails" class="details-close" aria-label="Zamknij szczegóły pojazdu" title="Odznacz pojazd">×</button>
+</div>
+
+<div id="details" class="info">
+Wybierz pojazd z listy lub mapy.
+</div>
+
+</section>
+
+</div>
+
+<section class="panel" style="margin-top:18px">
+
+<div class="panel-header">
+<h3>🚌 Pojazdy</h3>
+<small id="count">0 wyników</small>
+</div>
+
+<div class="list-wrapper">
+
+<input
+class="search"
+id="search"
+placeholder="Szukaj linii, pojazdu..."
+>
+
+<div class="sort-controls" role="group" aria-label="Sortowanie pojazdów">
+  <span>Sortuj:</span>
+  <button type="button" class="sort-button active" data-sort="line" data-sort-group="map">Według linii</button>
+  <button type="button" class="sort-button" data-sort="fleet" data-sort-group="map">Według nr taborowego</button>
+</div>
+
+<div class="vehicles" id="vehicleList">
+<div class="empty">Pobieranie danych...</div>
+</div>
+
+</div>
+</section>
+
+</section>
+
+<!-- WIDOK WSZYSTKICH POJAZDÓW -->
+
+<section class="page" id="page-vehicles">
+
+<div class="stats">
+
+<div class="stat">
+<small>🚌 Wszystkie pojazdy</small>
+<h2 id="total2">—</h2>
+</div>
+
+<div class="stat">
+<small>🔀 Linie</small>
+<h2 id="routes2">—</h2>
+</div>
+
+<div class="stat">
+<small>⏱️ Opóźnione</small>
+<h2 id="late2">—</h2>
+</div>
+
+<div class="stat">
+<small>📡 Status API</small>
+<h2 id="apiShort">—</h2>
+</div>
+
+</div>
+
+<section class="panel">
+
+<div class="panel-header">
+<h3>🚌 Lista pojazdów</h3>
+<small id="count2">0 wyników</small>
+</div>
+
+<div class="list-wrapper">
+
+<input
+class="search"
+id="search2"
+placeholder="Wyszukaj linię, numer lub kierunek..."
+>
+
+<div class="sort-controls" role="group" aria-label="Sortowanie pojazdów">
+  <span>Sortuj:</span>
+  <button type="button" class="sort-button active" data-sort="line" data-sort-group="all">Według linii</button>
+  <button type="button" class="sort-button" data-sort="fleet" data-sort-group="all">Według nr taborowego</button>
+</div>
+
+<div class="vehicles" id="vehicleList2">
+<div class="empty">Pobieranie danych...</div>
+</div>
+
+</div>
+
+</section>
+
+</section>
+
+<!-- WIDOK ROZKŁADÓW BRYGADOWYCH -->
+
+<section class="page" id="page-duties">
+
+<section class="panel">
+  <div class="panel-header">
+    <h3>📋 Rozkłady brygadowe ZTM</h3>
+    <small id="gtfsStatus">Ładowanie danych rozkładowych…</small>
+  </div>
+  <div class="list-wrapper">
+    <div class="duty-toolbar">
+      <input class="search" id="dutySearch" placeholder="Szukaj numeru linii…" aria-label="Szukaj linii">
+      <label class="duty-date-label" for="dutyDate">Dzień rozkładowy</label>
+      <input class="search duty-date" type="date" id="dutyDate">
+    </div>
+    <div id="dutyLines" class="duty-lines">
+      <div class="empty">Pobieranie rozkładów GTFS…</div>
+    </div>
+  </div>
+</section>
+
+<section class="panel duty-detail-panel" id="dutyDetailPanel">
+  <div class="panel-header">
+    <h3 id="dutyDetailTitle">Rozkład brygadowy</h3>
+    <small id="dutyDetailMeta">Wybierz linię, a następnie brygadę</small>
+  </div>
+  <div id="dutyDetail" class="info">Tutaj pojawi się rozkład wybranej brygady.</div>
+</section>
+
+</section>
+
+<!-- WIDOK INFORMACJI -->
+
+<section class="page" id="page-info">
+
+<div class="stats">
+
+<div class="stat">
+<small>📡 Połączenie API</small>
+<h2 id="infoConnection">—</h2>
+</div>
+
+<div class="stat">
+<small>🚌 Pojazdy</small>
+<h2 id="infoVehicles">—</h2>
+</div>
+
+<div class="stat">
+<small>🔀 Linie</small>
+<h2 id="infoRoutes">—</h2>
+</div>
+
+<div class="stat">
+<small>🔄 Odświeżanie</small>
+<h2>20 s</h2>
+</div>
+
+</div>
+
+<div class="bottom">
+
+<section class="panel">
+
+<div class="panel-header">
+<h3>⚙️ Status systemu</h3>
+</div>
+
+<div class="info" id="apiStatus">
+Oczekiwanie na dane...
+</div>
+
+</section>
+
+<section class="panel">
+
+<div class="panel-header">
+<h3>📡 O projekcie</h3>
+</div>
+
+<div class="info">
+<b>Gdańsk Transit</b><br>
+Wersja: <b id="appVersion">1.2.0</b> · lokalna baza ZTM i przystanki<br>
+Niezależny projekt prezentujący informacje o komunikacji miejskiej w Gdańsku.<br><br>
+
+Źródło danych: Otwarty Gdańsk.<br>
+Mapa: OpenStreetMap / Leaflet.<br>
+Aktualizacja danych: co 20 sekund.<br><br>
+
+Pozycje pojazdów i opóźnienia mają charakter orientacyjny.
+</div>
+
+</section>
+
+</div>
+
+</section>
+
+</main>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+<script>
+
+"use strict";
+
+/* KONFIGURACJA */
+
+const API_URL =
+"https://gdansk-transport-api.oskarflis106.workers.dev/";
+const BUS_VEHICLE_TYPES = new Set(["Autobus","Autobus nocny","Autobus zastępczy","Metrobus"]);
+
+/* ELEMENTY */
+
+const $ = id => document.getElementById(id);
+
+function renderSourceStatus() {
+const status=$("apiStatus");
+if (!status) return;
+const apiLine=document.createElement("div");
+apiLine.className=liveApiStatusClass;
+apiLine.textContent=liveApiStatusMessage;
+const databaseLine=document.createElement("div");
+databaseLine.className=vehicleDatabaseStatusClass;
+databaseLine.textContent=vehicleDatabaseStatusMessage;
+status.replaceChildren(apiLine,databaseLine);
+}
+
+let vehicles = [];
+let markers = {};
+const vehicleIconCache = new Map();
+const MAX_VEHICLE_ICON_CACHE = 160;
+let vehiclesRevision = 0;
+const renderedListKeys = new Map();
+const vehicleElementsByList = new Map();
+let loadDataPromise = null;
+let selectedVehicle = null;
+let vehicleSortMode = "line";
+let map = null;
+let mapReady = false;
+let vehicleDatabase = new Map();
+let vehicleDatabaseAmbiguousCodes = new Set();
+let vehicleDatabaseRecordCount = 0;
+let vehicleDatabaseRevision = 0;
+let vehicleDatabaseLoaded = false;
+let vehicleDatabaseUpdated = null;
+let vehicleDatabaseGeneratedAt = null;
+let vehicleDatabaseVersion = null;
+let vehicleDatabaseSource = "";
+let vehicleDatabaseLoadError = null;
+let vehicleDatabaseLoadPromise = null;
+let liveApiStatusMessage = "Oczekiwanie na API...";
+let liveApiStatusClass = "";
+let vehicleDatabaseStatusMessage = "Oczekiwanie na bazę ZTM...";
+let vehicleDatabaseStatusClass = "";
+const VEHICLE_DATABASE_LOCAL_URL = "data/ztm-vehicle-database.json";
+const VEHICLE_DATABASE_URL = "https://files.cloudgdansk.pl/d/otwarte-dane/ztm/baza-pojazdow.json?v=2";
+const VEHICLE_DATABASE_PAGE_URL = "https://ztm.gda.pl/ztm/baza-pojazdow";
+const GTFS_URL = "https://ckan.multimediagdansk.pl/dataset/c24aa637-3619-4dc2-a171-a23eec8f2172/resource/30e783e4-2bec-4a7d-bb22-ee3e3b26ca96/download/gtfsgoogle.zip";
+let gtfs = {routes:[],trips:[],stops:[],calendar:[],calendarDates:[]};
+let gtfsShapes = new Map();
+let selectedRouteLayer = null;
+let selectedVehicleToken = 0;
+const gtfsStopTimesByTrip = new Map();
+const gtfsStopTimesLoads = new Map();
+const MAX_CACHED_TRIP_STOP_TIMES = 12;
+let gtfsStopsById = null;
+const routeCoordinatesCache = new Map();
+const MAX_ROUTE_CACHE = 8;
+let stopMarkers = new Map();
+let stopClusterMarkers = new Map();
+let stopSpatialIndex = null;
+let stopSpatialIndexSource = null;
+const stopMarkerIconCache = new Map();
+const MAX_STOP_MARKER_ICON_CACHE = 32;
+let stopLayer = null;
+let stopMarkerRenderFrame = null;
+const stopSearchNames = new WeakMap();
+const stopDepartureCache = new Map();
+let stopDepartureScanPromise = null;
+const APP_VERSION = "1.3.0";
+let gtfsStopTimesFile = null;
+let gtfsLoaded = false;
+let gtfsStopTimesLoading = false;
+let expandedDutyRoute = null;
+let selectedDutyKey = null;
+let mapFilteredVehiclesCacheKey = "";
+let mapFilteredVehiclesCache = [];
+let mapFilterOptionsRevision = "";
+
+const VEHICLE_VIEWPORT_PADDING = 0.18;
+const STOP_GRID_LAT_SIZE = 0.025;
+const STOP_GRID_LON_SIZE = 0.035;
+const MAX_ROUTE_ARROW_MARKERS = 160;
+const GTFS_CACHE_NAME = "gdansk-transit-gtfs-v1";
+
+/* MAPA */
+
+function initMap() {
+
+if (typeof L === "undefined") {
+$("connection").textContent = "● Błąd Leaflet";
+return;
+}
+
+map = L.map("map",{maxZoom:19}).setView([54.352,18.646],12);
+
+L.tileLayer(
+"https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+{
+attribution:"© OpenStreetMap contributors",
+subdomains:["a","b","c"],
+maxZoom:19
+}
+).addTo(map);
+
+
+mapReady = true;
+map.on("moveend zoomend",scheduleMapViewportRender);
+
+}
+
+/* POMOCNICZE */
+
+function getId(v) {
+const vehicleId=getVehicleField(v,["vehicleId","vehicle_id"]);
+if (vehicleId !== null) return String(vehicleId);
+const fleetNumber=getVehicleFleetNumber(v);
+if (fleetNumber) return fleetNumber;
+return String(getVehicleField(v,["id","gtfsVehicleId"]) ?? "");
+}
+
+function getPosition(v) {
+
+const p = v.position || v.location || {};
+
+const lat = Number(
+v.latitude ?? v.lat ?? v.y ??
+p.latitude ?? p.lat
+);
+
+const lon = Number(
+v.longitude ?? v.lon ?? v.lng ??
+v.long ?? v.x ??
+p.longitude ?? p.lon ?? p.lng
+);
+
+if (
+Number.isFinite(lat) &&
+Number.isFinite(lon) &&
+Math.abs(lat)<=90 &&
+Math.abs(lon)<=180 &&
+lat!==0 &&
+lon!==0
+) {
+return [lat,lon];
+}
+
+return null;
+}
+
+function normalizeVehicleCode(value) {
+const code=normalizeVehicleText(value).replace(/\s+/g,"").toUpperCase();
+const numericCode=code.match(/^(\d+)(?:\.0+)?$/);
+return numericCode ? numericCode[1].replace(/^0+(?=\d)/,"") : code;
+}
+
+function normalizeVehicleText(value) {
+return String(value ?? "").normalize("NFKC").replace(/[\u200B-\u200D\uFEFF]/g,"").replace(/\s+/g," ").trim();
+}
+
+function normalizeVehicleFieldName(value) {
+return String(value ?? "").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
+}
+
+function isMissingVehicleValue(value) {
+if (value === null || value === undefined || typeof value === "boolean") return true;
+if (typeof value !== "string" && typeof value !== "number") return false;
+const text=normalizeVehicleText(value);
+return !text || /^(?:-|–|—|n\/a|na|brak(?: danych| w bazie danych)?|nie podano|nieznany(?: typ)?|nieustalony(?: typ)?|unknown|none|null|undefined)$/i.test(text);
+}
+
+function getVehicleField(record,names) {
+if (!record || typeof record !== "object") return null;
+for (const name of names) {
+  if (!Object.prototype.hasOwnProperty.call(record,name)) continue;
+  const value=record[name];
+  if (!isMissingVehicleValue(value)) return value;
+}
+const normalizedNames=new Set(names.map(normalizeVehicleFieldName));
+for (const [name,value] of Object.entries(record)) {
+  if (normalizedNames.has(normalizeVehicleFieldName(name)) && !isMissingVehicleValue(value)) return value;
+}
+return null;
+}
+
+function getVehicleFieldText(record,names) {
+const value=getVehicleField(record,names);
+if (value === null || typeof value === "boolean") return "";
+if (typeof value === "object") {
+  if (!value || Array.isArray(value)) return "";
+  const preferredNames=["pl-PL","pl","name","label","value","en-GB","en"];
+  const entries=Object.entries(value);
+  const preferredKeys=preferredNames.map(normalizeVehicleFieldName);
+  entries.sort((a,b)=>{
+    const ai=preferredKeys.indexOf(normalizeVehicleFieldName(a[0]));
+    const bi=preferredKeys.indexOf(normalizeVehicleFieldName(b[0]));
+    return (ai<0?preferredKeys.length:ai)-(bi<0?preferredKeys.length:bi);
+  });
+  for (const [,candidate] of entries) {
+    if ((typeof candidate==="string" || typeof candidate==="number") && !isMissingVehicleValue(candidate)) {
+      return normalizeVehicleText(candidate);
+    }
+  }
+  return "";
+}
+return isMissingVehicleValue(value) ? "" : normalizeVehicleText(value);
+}
+
+const VEHICLE_CODE_FIELDS=["vehicleCode","vehicle_code","fleetNumber","fleet_number","fleetNo","fleet_no","fleet","fleetCode","fleet_code","vehicleNumber","vehicle_number","vehicleNo","vehicle_no","vehicleFleetNumber","vehicle_fleet_number","vehicleFleetNo","vehicle_fleet_no","vehicleNumberInFleet","fleetNumberInVehicle","inventoryNumber","inventory_number","inventoryNo","inventory_no","vehicleInventoryNumber","vehicle_inventory_number","taborowy","tabor","nrTaborowy","nrTaboru","numerTaborowy","numerTaboru","nrPojazdu","numerPojazdu"];
+const VEHICLE_CODE_FIELD_NAMES=new Set(VEHICLE_CODE_FIELDS.map(normalizeVehicleFieldName));
+const VEHICLE_ROUTE_FIELDS=["routeShortName","route_short_name","routeName","route_name","routeNumber","route_number","line","lineName","line_name","lineNumber","line_number","shortName","short_name"];
+const VEHICLE_DIRECTION_FIELDS=["headsign","tripHeadsign","tripHeadSign","trip_headsign","destination","destinationName","destination_name","directionName","direction_name","directionText","direction_text","towards","to","target","direction"];
+const VEHICLE_TYPE_FIELDS=["transportationType","transportation_type","transportType","transport_type","vehicleType","vehicle_type","type","typeName","type_name","category","vehicleCategory","vehicle_category","vehicleClass","vehicle_class","kind","typ","rodzajPojazdu","rodzaj_pojazdu"];
+const VEHICLE_OPERATOR_FIELDS=["carrirer"];
+const VEHICLE_BRAND_FIELDS=["brand"];
+const VEHICLE_MODEL_FIELDS=["model"];
+const VEHICLE_YEAR_FIELDS=["productionYear"];
+const API_OPERATOR_FIELDS=["carrirer","carrier","carrierName","carrier_name","operator","operatorName","operator_name","companyName","company_name","provider"];
+const API_BRAND_FIELDS=["brand","make","manufacturer","manufacturerName","manufacturer_name"];
+const API_MODEL_FIELDS=["model","modelName","model_name","vehicleModel","vehicle_model"];
+const API_YEAR_FIELDS=["productionYear","production_year","yearOfProduction","year_of_production","manufactureYear","manufacture_year","year"];
+const VEHICLE_SERVICE_FIELDS=["vehicleService","vehicle_service","serviceNumber","service_number","duty","dutyNumber","duty_number","brigade","brigadeNumber","brygada"];
+
+const VEHICLE_DATA_SOURCE_CONFIG=[
+{id:"ztm",fields:{
+  type:VEHICLE_TYPE_FIELDS,
+  operator:VEHICLE_OPERATOR_FIELDS,
+  brand:VEHICLE_BRAND_FIELDS,
+  model:VEHICLE_MODEL_FIELDS,
+  productionYear:VEHICLE_YEAR_FIELDS
+}},
+{id:"liveApi",fields:{
+  type:VEHICLE_TYPE_FIELDS,
+  operator:API_OPERATOR_FIELDS,
+  brand:API_BRAND_FIELDS,
+  model:API_MODEL_FIELDS,
+  productionYear:API_YEAR_FIELDS
+}}
+];
+
+function getVehicleCodes(record) {
+if (!record || typeof record !== "object") return [];
+const codes=new Set();
+for (const [name,value] of Object.entries(record)) {
+  if (!VEHICLE_CODE_FIELD_NAMES.has(normalizeVehicleFieldName(name))) continue;
+  const values=Array.isArray(value) ? value : [value];
+  for (const candidate of values) {
+    const text=typeof candidate==="string" || typeof candidate==="number"
+      ? normalizeVehicleText(candidate)
+      : getVehicleFieldText({vehicleCode:candidate},["vehicleCode"]);
+    const code=normalizeVehicleCode(text);
+    if (code) codes.add(code);
+  }
+}
+return [...codes];
+}
+
+function buildVehicleDatabaseIndex(records) {
+const byCode=new Map();
+const ambiguousCodes=new Set();
+records.forEach(record=>{
+  getVehicleCodes(record).forEach(code=>{
+    if (ambiguousCodes.has(code)) return;
+    if (!byCode.has(code)) {
+      byCode.set(code,record);
+    } else if (byCode.get(code)!==record) {
+      byCode.delete(code);
+      ambiguousCodes.add(code);
+    }
+  });
+});
+return {byCode,ambiguousCodes};
+}
+
+function getVehicleFleetNumber(v) {
+return getVehicleFieldText(v,VEHICLE_CODE_FIELDS);
+}
+
+function getVehicleRecord(v) {
+return getVehicleRecordMatch(v).record;
+}
+
+function getVehicleRecordMatch(v) {
+const matchedRecords=new Map();
+const ambiguousCodes=[];
+for (const code of getVehicleCodes(v)) {
+  if (vehicleDatabaseAmbiguousCodes.has(code)) {
+    ambiguousCodes.push(code);
+    continue;
+  }
+  const record=vehicleDatabase.get(code);
+  if (record) matchedRecords.set(record,code);
+}
+if (ambiguousCodes.length) return {record:null,matchedCode:null,reason:"ambiguous_official_code",codes:ambiguousCodes};
+if (matchedRecords.size>1) return {record:null,matchedCode:null,reason:"conflicting_code_aliases",codes:getVehicleCodes(v)};
+if (!matchedRecords.size) return {record:null,matchedCode:null,reason:"not_found",codes:getVehicleCodes(v)};
+const [record,matchedCode]=matchedRecords.entries().next().value;
+return {record,matchedCode,reason:"matched",codes:getVehicleCodes(v)};
+}
+
+function getVehicleDataText(field,record,v) {
+const sourceRecords={ztm:record,liveApi:v};
+for (const source of VEHICLE_DATA_SOURCE_CONFIG) {
+  const names=source.fields[field];
+  if (!names) continue;
+  const value=getVehicleFieldText(sourceRecords[source.id],names);
+  if (value) return value;
+}
+return "";
+}
+
+function normalizeVehicleType(value) {
+const type=normalizeVehicleFieldName(value);
+if (!type) return "";
+if (type.includes("metrobus") || type.includes("metrowoz") || type==="metro") return "Metrobus";
+if (type.includes("tramwaj") || type.includes("tram") || type.includes("streetcar") || type.includes("lightrail")) return "Tramwaj";
+if (type.includes("zastepczy") || type.includes("replacement") || type.includes("substitute")) return "Autobus zastępczy";
+if (type.includes("nocny") || type.includes("night")) return "Autobus nocny";
+if (type.includes("autobus") || type.includes("bus") || type.includes("coach")) return "Autobus";
+return "";
+}
+
+function getVehicleType(v, record = getVehicleRecord(v)) {
+const route = normalizeVehicleCode(getVehicleField(v,VEHICLE_ROUTE_FIELDS));
+if (/^M\d+$/.test(route)) return "Metrobus";
+const knownType=normalizeVehicleType(getVehicleDataText("type",record,v));
+if (knownType) return knownType;
+if (/^T\d+$/.test(route)) return "Autobus zastępczy";
+if (/^N\d+$/.test(route)) return "Autobus nocny";
+if (["2","3","4","5","6","7","8","9","10","11","12"].includes(route)) return "Tramwaj";
+if (/^\d+$/.test(route) && Number(route) >= 100) return "Autobus";
+return "Nie podano";
+}
+
+function getVehicleOperator(v, record = getVehicleRecord(v)) {
+return getVehicleDataText("operator",record,v) || "Nie podano";
+}
+
+function getVehicleDirection(v) {
+const value=getVehicleFieldText(v,VEHICLE_DIRECTION_FIELDS);
+return value && !/^[+-]?\d+(?:[.,]\d+)?$/.test(value) ? value : "";
+}
+
+function getVehicleRoute(v) {
+return getVehicleFieldText(v,VEHICLE_ROUTE_FIELDS);
+}
+
+function getVehicleBrand(record,v) {
+return getVehicleDataText("brand",record,v);
+}
+
+function getVehicleModel(record,v) {
+return getVehicleDataText("model",record,v);
+}
+
+function getVehicleProductionYear(record,v) {
+const value=getVehicleDataText("productionYear",record,v);
+const year=Number(value);
+return Number.isInteger(year) && year >= 1850 && year <= new Date().getFullYear()+1 ? String(year) : "";
+}
+
+function getVehicleService(v) {
+return getVehicleFieldText(v,VEHICLE_SERVICE_FIELDS);
+}
+
+const MAP_FILTERS=[
+{id:"mapFilterLine",allLabel:"Wszystkie linie",getValue:getVehicleRoute},
+{id:"mapFilterDirection",allLabel:"Wszystkie kierunki",getValue:v=>getVehicleDirection(v)||"Nie podano"},
+{id:"mapFilterType",allLabel:"Wszystkie typy",getValue:getVehicleType},
+{id:"mapFilterOperator",allLabel:"Wszyscy przewoźnicy",getValue:getVehicleOperator}
+];
+
+function getMapFilterValues(definition) {
+return [...new Set(vehicles.map(vehicle=>definition.getValue(vehicle)).map(normalizeVehicleText).filter(Boolean))]
+  .sort((a,b)=>a.localeCompare(b,"pl",{numeric:true,sensitivity:"base"}));
+}
+
+function getMapFilterSignature() {
+return MAP_FILTERS.map(filter=>$(filter.id)?.value||"").join("|");
+}
+
+function matchesMapVehicleFilters(v) {
+return MAP_FILTERS.every(filter=>{
+  const selected=$(filter.id)?.value||"";
+  return !selected || filter.getValue(v)===selected;
+});
+}
+
+function getMapFilteredVehicles() {
+const cacheKey=vehiclesRevision+"|"+vehicleDatabaseRevision+"|"+getMapFilterSignature();
+if(cacheKey===mapFilteredVehiclesCacheKey) return mapFilteredVehiclesCache;
+mapFilteredVehiclesCache=vehicles.filter(matchesMapVehicleFilters);
+mapFilteredVehiclesCacheKey=cacheKey;
+return mapFilteredVehiclesCache;
+}
+
+function formatActiveVehicleCount(count) {
+const lastTwo=count%100, last=count%10;
+const noun=count===1 ? "aktywny pojazd" :
+  last>=2 && last<=4 && !(lastTwo>=12 && lastTwo<=14) ? "aktywne pojazdy" :
+  "aktywnych pojazdów";
+return count+" "+noun;
+}
+
+function renderMapFilterOptions() {
+const revision=vehiclesRevision+"|"+vehicleDatabaseRevision;
+if(mapFilterOptionsRevision===revision) {
+  updateMapFilterCount();
+  return;
+}
+MAP_FILTERS.forEach(filter=>{
+  const select=$(filter.id);
+  if (!select) return;
+  const selected=select.value;
+  const values=getMapFilterValues(filter);
+  const optionSignature=values.join("\u0000");
+  if(select._mapOptionsSignature===optionSignature) return;
+  const allOption=document.createElement("option");
+  allOption.value="";
+  allOption.textContent=filter.allLabel;
+  const options=values.map(value=>{
+    const option=document.createElement("option");
+    option.value=value;
+    option.textContent=value;
+    return option;
+  });
+  select.replaceChildren(allOption,...options);
+  select.value=values.includes(selected)?selected:"";
+  select._mapOptionsSignature=optionSignature;
+});
+mapFilterOptionsRevision=revision;
+mapFilteredVehiclesCacheKey="";
+updateMapFilterCount();
+}
+
+function updateMapFilterCount() {
+const count=getMapFilteredVehicles().length;
+const countElement=$("mapFilterCount");
+if (countElement) {
+  const text=formatActiveVehicleCount(count);
+  if(countElement.textContent!==text) countElement.textContent=text;
+}
+const clearButton=$("clearMapFilters");
+if (clearButton) clearButton.disabled=!MAP_FILTERS.some(filter=>$(filter.id)?.value);
+}
+
+function applyMapFilters() {
+renderedListKeys.clear();
+renderVehicles();
+updateMap();
+}
+
+function clearMapFilters() {
+MAP_FILTERS.forEach(filter=>{if($(filter.id)) $(filter.id).value="";});
+applyMapFilters();
+}
+
+function getVehicleDatabaseRecords(data) {
+if (Array.isArray(data?.records)) return data.records;
+if (data?.records && typeof data.records==="object") return Object.values(data.records);
+if (Array.isArray(data?.results)) return data.results;
+if (Array.isArray(data?.vehicles)) return data.vehicles;
+if (Array.isArray(data)) return data;
+return null;
+}
+
+function refreshVehicleDatabaseViews() {
+vehicleDatabaseRevision++;
+renderedListKeys.clear();
+renderSourceStatus();
+updateStats();
+renderVehicles();
+updateMap();
+if (selectedVehicle) selectVehicle(selectedVehicle);
+}
+
+function updateVehicleDatabaseStatus() {
+if (!vehicleDatabaseLoaded) {
+  vehicleDatabaseStatusMessage="Baza ZTM niedostępna ("+
+    (vehicleDatabaseLoadError||"brak danych lokalnych i online")+
+    "). Używam dostępnych danych z live API.";
+  vehicleDatabaseStatusClass="status-error";
+  renderSourceStatus();
+  return;
+}
+const sourceLabel=vehicleDatabaseSource==="local" ? "lokalna" : "sieciowa";
+const version=vehicleDatabaseVersion ? " "+vehicleDatabaseVersion : "";
+const sourceDate=vehicleDatabaseUpdated ? " · dane źródłowe: "+String(vehicleDatabaseUpdated).slice(0,10) : "";
+const generatedDate=vehicleDatabaseGeneratedAt ? " · wygenerowano: "+String(vehicleDatabaseGeneratedAt).slice(0,10) : "";
+const refreshError=vehicleDatabaseLoadError ? " · aktualizacja online nieudana: "+vehicleDatabaseLoadError : "";
+vehicleDatabaseStatusMessage="Baza ZTM "+sourceLabel+version+" · "+vehicleDatabaseRecordCount+
+  " rekordów · "+vehicleDatabase.size+" kodów · niejednoznaczne: "+
+  vehicleDatabaseAmbiguousCodes.size+sourceDate+generatedDate+refreshError;
+vehicleDatabaseStatusClass="status-ok";
+renderSourceStatus();
+}
+
+function commitVehicleDatabase(data,source) {
+const records=getVehicleDatabaseRecords(data);
+if (!records || !records.length) throw new Error("Nieprawidłowy lub pusty format bazy ZTM");
+const index=buildVehicleDatabaseIndex(records);
+if (!index.byCode.size && !index.ambiguousCodes.size) throw new Error("Baza ZTM nie zawiera kodów pojazdów");
+vehicleDatabase=index.byCode;
+vehicleDatabaseAmbiguousCodes=index.ambiguousCodes;
+vehicleDatabaseRecordCount=records.length;
+vehicleDatabaseLoaded=true;
+vehicleDatabaseSource=source;
+vehicleDatabaseUpdated=data.metadata?.sourceDate ?? null;
+vehicleDatabaseGeneratedAt=data.metadata?.generatedAtDate ?? data.metadata?.generationDate ?? null;
+vehicleDatabaseVersion=data.metadata?.databaseVersion ?? null;
+vehicleDatabaseLoadError=null;
+updateVehicleDatabaseStatus();
+refreshVehicleDatabaseViews();
+}
+
+async function refreshVehicleDatabaseFromNetwork() {
+const response=await fetch(VEHICLE_DATABASE_URL,{cache:"no-store"});
+if (!response.ok) throw new Error("HTTP "+response.status);
+const data=await response.json();
+const records=getVehicleDatabaseRecords(data);
+if (!records || !records.length) throw new Error("Nieprawidłowy lub pusty format sieciowej bazy ZTM");
+const currentDate=Date.parse(vehicleDatabaseUpdated||"");
+const incomingDate=Date.parse(data.metadata?.sourceDate||"");
+if (vehicleDatabaseLoaded && Number.isFinite(currentDate) &&
+    (!Number.isFinite(incomingDate) || incomingDate<currentDate)) {
+  vehicleDatabaseLoadError="pominięto starszą wersję online";
+  updateVehicleDatabaseStatus();
+  return false;
+}
+commitVehicleDatabase(data,"network");
+return true;
+}
+
+async function loadVehicleDatabase() {
+if (vehicleDatabaseLoadPromise) return vehicleDatabaseLoadPromise;
+vehicleDatabaseLoadError=null;
+vehicleDatabaseStatusMessage="Ładowanie lokalnej bazy pojazdów ZTM...";
+vehicleDatabaseStatusClass="";
+renderSourceStatus();
+vehicleDatabaseLoadPromise=(async()=>{
+  try {
+    const response=await fetch(VEHICLE_DATABASE_LOCAL_URL,{cache:"force-cache"});
+    if (!response.ok) throw new Error("lokalny JSON HTTP "+response.status);
+    const data=await response.json();
+    commitVehicleDatabase(data,"local");
+    refreshVehicleDatabaseFromNetwork().catch(error=>{
+      vehicleDatabaseLoadError=String(error?.message||error);
+      console.warn("Nie udało się odświeżyć bazy ZTM z sieci:",error);
+      updateVehicleDatabaseStatus();
+    });
+    return true;
+  } catch(localError) {
+    console.warn("Nie udało się wczytać lokalnej bazy ZTM:",localError);
+    try {
+      const updated=await refreshVehicleDatabaseFromNetwork();
+      if (updated) return true;
+      throw new Error("nie udało się wczytać lokalnej bazy ZTM");
+    } catch(networkError) {
+      vehicleDatabaseLoaded=false;
+      vehicleDatabaseSource="";
+      vehicleDatabaseLoadError="lokalna: "+String(localError?.message||localError)+
+        "; online: "+String(networkError?.message||networkError);
+      vehicleDatabaseRevision++;
+      updateVehicleDatabaseStatus();
+      renderedListKeys.clear();
+      updateStats();
+      renderVehicles();
+      updateMap();
+      if (selectedVehicle) selectVehicle(selectedVehicle);
+      return false;
+    }
+  }
+})();
+return vehicleDatabaseLoadPromise;
+}
+
+function getDelay(v) {
+return Number(v.delay ?? 0);
+}
+
+function delayLabel(v) {
+
+const d = getDelay(v);
+
+if (Math.abs(d)<60) return "Na czas";
+
+const m = Math.round(Math.abs(d)/60);
+
+return d>0 ? "+"+m+" min" : m+" min wcześniej";
+
+}
+
+function formatTime(t) {
+
+if (!t) return "—";
+
+const d = new Date(t);
+
+if (isNaN(d.getTime())) return String(t);
+
+return d.toLocaleTimeString("pl-PL",{
+hour:"2-digit",
+minute:"2-digit"
+});
+
+}
+
+/* POBIERANIE DANYCH */
+
+async function loadData() {
+
+if(loadDataPromise) return loadDataPromise;
+loadDataPromise = (async()=>{
+const connection = $("connection");
+
+connection.textContent = "● Pobieranie...";
+
+$("refresh").disabled = true;
+
+try {
+
+await loadVehicleDatabase();
+
+const response = await fetch(API_URL,{
+cache:"no-store"
+});
+
+if (!response.ok) {
+throw new Error("HTTP "+response.status);
+}
+
+const data = await response.json();
+
+if (!Array.isArray(data.vehicles)) {
+throw new Error("Brak tablicy vehicles");
+}
+
+vehicles = data.vehicles;
+vehiclesRevision++;
+renderedListKeys.clear();
+
+connection.textContent = "● Dane aktualne";
+
+$("apiShort").textContent = "OK";
+$("infoConnection").textContent = "OK";
+$("infoVehicles").textContent = vehicles.length;
+
+liveApiStatusMessage="Połączono z API · ostatnia aktualizacja: "+formatTime(data.lastUpdate);
+liveApiStatusClass="status-ok";
+renderSourceStatus();
+
+updateStats();
+renderVehicles();
+updateMap();
+if (selectedVehicle) {
+  if (vehicles.some(vehicle=>getId(vehicle)===selectedVehicle)) selectVehicle(selectedVehicle);
+  else clearVehicleSelection();
+}
+
+} catch(error) {
+
+connection.textContent = "● Błąd połączenia";
+
+$("apiShort").textContent = "Błąd";
+$("infoConnection").textContent = "Błąd";
+
+liveApiStatusMessage="Błąd pobierania danych: "+error.message;
+liveApiStatusClass="status-error";
+renderSourceStatus();
+
+console.error("API error:",error);
+
+} finally {
+$("refresh").disabled = false;
+loadDataPromise = null;
+}
+})();
+return loadDataPromise;
+}
+
+/* STATYSTYKI */
+
+function updateStats() {
+
+const routes = new Set();
+let lateCount = 0, tramCount = 0, busCount = 0;
+vehicles.forEach(v=>{
+  const route=getVehicleRoute(v);
+  if(route) routes.add(route);
+  if(getDelay(v)>180) lateCount++;
+  const type=getVehicleType(v);
+  if(type==="Tramwaj") tramCount++;
+  else if(BUS_VEHICLE_TYPES.has(type)) busCount++;
+});
+const routeCount = routes.size;
+
+setElementText($("total"),vehicles.length);
+setElementText($("trams"),tramCount);
+setElementText($("buses"),busCount);
+setElementText($("routes"),routeCount);
+setElementText($("late"),lateCount);
+
+setElementText($("total2"),vehicles.length);
+setElementText($("routes2"),routeCount);
+setElementText($("late2"),lateCount);
+
+setElementText($("infoVehicles"),vehicles.length);
+setElementText($("infoRoutes"),routeCount);
+
+}
+
+/* MARKERY */
+
+function updateMap() {
+
+if (!mapReady) return;
+
+const active = new Set();
+const viewportBounds=map.getBounds().pad(VEHICLE_VIEWPORT_PADDING);
+
+getMapFilteredVehicles().forEach(v=>{
+
+const pos = getPosition(v);
+const id = getId(v);
+
+if (!pos || !id) return;
+
+active.add(id);
+
+const vehicleType = getVehicleType(v);
+const routeLabel = String(getVehicleRoute(v) || "?").replace(/[&<>"']/g, ch => ({
+  "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+})[ch]);
+const routeFontSize = routeLabel.length > 4 ? 7 : routeLabel.length > 3 ? 8 : routeLabel.length > 2 ? 9 : 10;
+const iconKey = vehicleType+"|"+routeLabel;
+let icon = vehicleIconCache.get(iconKey);
+if (!icon) icon = L.divIcon({
+
+className:"",
+
+html:`
+<div style="position:relative;width:38px;height:38px;overflow:visible;font-family:Arial,sans-serif">
+  <div style="position:absolute;inset:0;background:${vehicleType === "Tramwaj" ? "#d97706" : vehicleType === "Autobus zastępczy" ? "#dc465c" : "#168cff"};border:2px solid white;border-radius:50%;box-sizing:border-box;box-shadow:0 3px 12px #0008"></div>
+  <span style="position:absolute;z-index:2;top:0;left:2px;width:34px;height:20px;display:block;box-sizing:border-box;text-align:center;white-space:nowrap;font-family:'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif;font-size:16px;line-height:20px;overflow:hidden;clip-path:circle(17px at 17px 19px)">${vehicleType === "Tramwaj" ? "🚋" : "🚌"}</span>
+  <span style="position:absolute;z-index:3;left:0;right:0;bottom:2px;display:block;width:100%;height:13px;box-sizing:border-box;text-align:center;white-space:nowrap;font-size:${routeFontSize}px;line-height:13px;font-weight:900;color:white;text-shadow:0 1px 2px #000;overflow:visible;clip-path:none">${routeLabel}</span>
+</div>`,
+
+iconSize:[38,38],
+iconAnchor:[19,19]
+
+});
+if (!vehicleIconCache.has(iconKey)) {
+  vehicleIconCache.set(iconKey,icon);
+  if(vehicleIconCache.size>MAX_VEHICLE_ICON_CACHE) vehicleIconCache.delete(vehicleIconCache.keys().next().value);
+}
+
+if (!markers[id]) {
+
+markers[id] = L.marker(pos,{
+icon,
+zIndexOffset:1200,
+riseOnHover:true,
+bubblingMouseEvents:false,
+autoPanOnFocus:false,
+keyboard:true
+});
+markers[id]._vehicleIconKey=iconKey;
+markers[id]._vehicleLayerVisible=false;
+
+markers[id].on("click",()=>{
+selectVehicle(id);
+});
+
+} else {
+
+const marker=markers[id];
+const current=marker.getLatLng();
+if(Math.abs(current.lat-pos[0])>0.000001 || Math.abs(current.lng-pos[1])>0.000001) marker.setLatLng(pos);
+if(marker._vehicleIconKey!==iconKey) {
+  marker.setIcon(icon);
+  marker._vehicleIconKey=iconKey;
+}
+
+}
+
+const marker=markers[id];
+const shouldShow=viewportBounds.contains({lat:pos[0],lng:pos[1]});
+if(shouldShow && !marker._vehicleLayerVisible) {
+  marker.addTo(map);
+  marker._vehicleLayerVisible=true;
+} else if(!shouldShow && marker._vehicleLayerVisible) {
+  map.removeLayer(marker);
+  marker._vehicleLayerVisible=false;
+}
+
+// Szczegóły pojazdu są wyświetlane wyłącznie w panelu bocznym.
+
+});
+
+Object.keys(markers).forEach(id=>{
+
+if (!active.has(id)) {
+
+if(markers[id]._vehicleLayerVisible) map.removeLayer(markers[id]);
+delete markers[id];
+
+}
+
+});
+
+const countText=formatActiveVehicleCount(active.size);
+if($("mapCount").textContent!==countText) $("mapCount").textContent=countText;
+updateMapFilterCount();
+
+}
+
+/* PRZYSTANKI I ODJAZDY */
+const STOP_CLUSTER_DISTANCE = 48;
+const STOP_SINGLE_MARKER_DISTANCE = 24;
+
+function updateVehicleViewport() {
+  if(!mapReady) return;
+  const bounds=map.getBounds().pad(VEHICLE_VIEWPORT_PADDING);
+  Object.values(markers).forEach(marker=>{
+    const shouldShow=bounds.contains(marker.getLatLng());
+    if(shouldShow && !marker._vehicleLayerVisible) {
+      marker.addTo(map);
+      marker._vehicleLayerVisible=true;
+    } else if(!shouldShow && marker._vehicleLayerVisible) {
+      map.removeLayer(marker);
+      marker._vehicleLayerVisible=false;
+    }
+  });
+}
+
+function clusterVisibleStops(stops,bounds,project,distance) {
+  const clusters=[], grid=new Map();
+  const distanceSquared=distance*distance;
+  stops.forEach(stop=>{
+    const lat=Number(stop.stop_lat), lon=Number(stop.stop_lon);
+    if(!stop.stop_id || !Number.isFinite(lat) || !Number.isFinite(lon) ||
+      Math.abs(lat)>90 || Math.abs(lon)>180 ||
+      lat<bounds.south || lat>bounds.north || lon<bounds.west || lon>bounds.east) return;
+    const point=project(lat,lon);
+    if(!Number.isFinite(point.x) || !Number.isFinite(point.y)) return;
+    let nearest=null, nearestDistance=distanceSquared;
+    if(distance>0) {
+      const cellX=Math.floor(point.x/distance), cellY=Math.floor(point.y/distance);
+      for(let x=cellX-1;x<=cellX+1;x++) {
+        for(let y=cellY-1;y<=cellY+1;y++) {
+          const nearby=grid.get(x+","+y);
+          if(!nearby) continue;
+          nearby.forEach(cluster=>{
+            const dx=cluster.point.x-point.x, dy=cluster.point.y-point.y;
+            const separation=dx*dx+dy*dy;
+            if(separation<nearestDistance) {
+              nearest=cluster;
+              nearestDistance=separation;
+            }
+          });
+        }
+      }
+    }
+    if(nearest) {
+      nearest.stops.push(stop);
+      return;
+    }
+    const cluster={point,stops:[stop]};
+    clusters.push(cluster);
+    if(distance>0) {
+      const key=Math.floor(point.x/distance)+","+Math.floor(point.y/distance);
+      if(!grid.has(key)) grid.set(key,[]);
+      grid.get(key).push(cluster);
+    }
+  });
+  return clusters;
+}
+
+function buildStopSpatialIndex(stops) {
+  const index=new Map();
+  stops.forEach(stop=>{
+    const lat=Number(stop.stop_lat), lon=Number(stop.stop_lon);
+    if(!stop.stop_id || !Number.isFinite(lat) || !Number.isFinite(lon) ||
+      Math.abs(lat)>90 || Math.abs(lon)>180) return;
+    const key=Math.floor(lat/STOP_GRID_LAT_SIZE)+":"+Math.floor(lon/STOP_GRID_LON_SIZE);
+    if(!index.has(key)) index.set(key,[]);
+    index.get(key).push(stop);
+  });
+  return index;
+}
+
+function getStopsInBounds(bounds) {
+  if(stopSpatialIndexSource!==gtfs.stops || !stopSpatialIndex) {
+    stopSpatialIndex=buildStopSpatialIndex(gtfs.stops);
+    stopSpatialIndexSource=gtfs.stops;
+  }
+  const minLat=Math.floor(bounds.south/STOP_GRID_LAT_SIZE);
+  const maxLat=Math.floor(bounds.north/STOP_GRID_LAT_SIZE);
+  const minLon=Math.floor(bounds.west/STOP_GRID_LON_SIZE);
+  const maxLon=Math.floor(bounds.east/STOP_GRID_LON_SIZE);
+  const cellCount=(maxLat-minLat+1)*(maxLon-minLon+1);
+  if(!Number.isFinite(cellCount) || cellCount>Math.max(10000,stopSpatialIndex.size*4)) return gtfs.stops;
+  const stops=[];
+  for(let latCell=minLat;latCell<=maxLat;latCell++) {
+    for(let lonCell=minLon;lonCell<=maxLon;lonCell++) {
+      const cell=stopSpatialIndex.get(latCell+":"+lonCell);
+      if(cell) cell.forEach(stop=>stops.push(stop));
+    }
+  }
+  return stops;
+}
+
+function getStopMarkerIcon(stopCount) {
+  const key=stopCount>1 ? "cluster:"+stopCount : "single";
+  if(stopMarkerIconCache.has(key)) {
+    const icon=stopMarkerIconCache.get(key);
+    stopMarkerIconCache.delete(key);
+    stopMarkerIconCache.set(key,icon);
+    return icon;
+  }
+  const icon=stopCount>1
+    ? L.divIcon({className:"stop-cluster-icon",html:'<div class="stop-cluster-count"><span class="stop-cluster-emoji">🚏</span><span class="stop-cluster-number">'+stopCount+'</span></div>',iconSize:[44,44],iconAnchor:[22,22]})
+    : L.divIcon({className:"",html:'<div class="stop-marker">🚏</div>',iconSize:[24,24],iconAnchor:[12,12]});
+  stopMarkerIconCache.set(key,icon);
+  if(stopMarkerIconCache.size>MAX_STOP_MARKER_ICON_CACHE) stopMarkerIconCache.delete(stopMarkerIconCache.keys().next().value);
+  return icon;
+}
+
+function getStopClusterKey(cluster) {
+  return (cluster.stops.length>1 ? "cluster:" : "single:")+
+    cluster.stops.map(stop=>String(stop.stop_id)).sort().map(id=>id.length+":"+id).join("");
+}
+
+function updateStopMarkerPosition(marker,point) {
+  const location=map.containerPointToLatLng(point);
+  const current=marker.getLatLng();
+  if(Math.abs(current.lat-location.lat)>0.0000001 || Math.abs(current.lng-location.lng)>0.0000001) {
+    marker.setLatLng(location);
+  }
+}
+
+function spreadOverlappingStops(clusters,size) {
+  const distance=STOP_SINGLE_MARKER_DISTANCE, distanceSquared=distance*distance;
+  const grid=new Map();
+  const pointIsFree=point=>{
+    const cellX=Math.floor(point.x/distance), cellY=Math.floor(point.y/distance);
+    for(let x=cellX-1;x<=cellX+1;x++) {
+      for(let y=cellY-1;y<=cellY+1;y++) {
+        const nearby=grid.get(x+","+y);
+        if(nearby && nearby.some(other=>{
+          const dx=other.x-point.x, dy=other.y-point.y;
+          return dx*dx+dy*dy<distanceSquared;
+        })) return false;
+      }
+    }
+    return true;
+  };
+  clusters.forEach((cluster,index)=>{
+    const original=cluster.point;
+    let point=original;
+    if(!pointIsFree(point)) {
+      const phase=index*2.399963229728653;
+      const attempts=Math.min(512,Math.max(64,clusters.length*2));
+      for(let attempt=1;attempt<=attempts;attempt++) {
+        const radius=distance+Math.sqrt(attempt)*8;
+        const angle=phase+attempt*2.399963229728653;
+        const candidate={x:original.x+Math.cos(angle)*radius,y:original.y+Math.sin(angle)*radius};
+        if(candidate.x<8 || candidate.y<8 || candidate.x>size.x-8 || candidate.y>size.y-8) continue;
+        if(pointIsFree(candidate)) {point=candidate;break;}
+      }
+    }
+    cluster.point=point;
+    const key=Math.floor(point.x/distance)+","+Math.floor(point.y/distance);
+    if(!grid.has(key)) grid.set(key,[]);
+    grid.get(key).push(point);
+  });
+}
+
+function scheduleMapViewportRender() {
+  if(!mapReady || stopMarkerRenderFrame!==null) return;
+  stopMarkerRenderFrame=requestAnimationFrame(()=>{
+    stopMarkerRenderFrame=null;
+    updateVehicleViewport();
+    renderStopMarkers();
+  });
+}
+
+function renderStopMarkers() {
+  if(!mapReady || !gtfsLoaded) return;
+  if(!stopLayer) stopLayer=L.layerGroup().addTo(map);
+  const mapBounds=map.getBounds();
+  const bounds={south:mapBounds.getSouth(),north:mapBounds.getNorth(),west:mapBounds.getWest(),east:mapBounds.getEast()};
+  const atMaxZoom=map.getZoom()>=map.getMaxZoom();
+  const clusters=clusterVisibleStops(
+    getStopsInBounds(bounds),
+    bounds,
+    (lat,lon)=>map.latLngToContainerPoint([lat,lon]),
+    atMaxZoom?0:STOP_CLUSTER_DISTANCE
+  );
+  const mapSize=map.getSize();
+  if(atMaxZoom) spreadOverlappingStops(clusters,mapSize);
+  const visibleStops=new Set(), visibleClusters=new Set();
+
+  clusters.forEach(cluster=>{
+    if(cluster.stops.length>1) {
+      const key=getStopClusterKey(cluster);
+      visibleClusters.add(key);
+      let entry=stopClusterMarkers.get(key);
+      if(!entry) {
+        const locations=cluster.stops.map(stop=>[Number(stop.stop_lat),Number(stop.stop_lon)]);
+        const marker=L.marker(map.containerPointToLatLng(cluster.point),{
+          title:cluster.stops.length+" przystanków; kliknij, aby przybliżyć mapę",
+          alt:cluster.stops.length+" przystanków",
+          zIndexOffset:-1000,
+          icon:getStopMarkerIcon(cluster.stops.length)
+        });
+        marker.on("click",()=>{
+          const previousZoom=map.getZoom(), targetZoom=Math.min(map.getMaxZoom(),previousZoom+2);
+          const clusterBounds=L.latLngBounds(locations);
+          map.fitBounds(clusterBounds,{padding:[48,48],maxZoom:targetZoom,animate:false});
+          if(map.getZoom()<=previousZoom && targetZoom>previousZoom) {
+            map.setView(clusterBounds.getCenter(),targetZoom,{animate:false});
+          }
+        });
+        entry={marker};
+        stopClusterMarkers.set(key,entry);
+        marker.addTo(stopLayer);
+      } else {
+        updateStopMarkerPosition(entry.marker,cluster.point);
+        if(!stopLayer.hasLayer(entry.marker)) entry.marker.addTo(stopLayer);
+      }
+      return;
+    }
+
+    const stop=cluster.stops[0], key=String(stop.stop_id);
+    visibleStops.add(key);
+    let entry=stopMarkers.get(key);
+    if(!entry) {
+      const marker=L.marker(map.containerPointToLatLng(cluster.point),{
+        zIndexOffset:-1000,
+        title:stop.stop_name||"Przystanek",
+        icon:getStopMarkerIcon(1)
+      });
+      marker.bindPopup('<div class="stop-popup-title">'+escapeHtml(stop.stop_name||"Przystanek")+'</div><div class="stop-muted">Ładowanie najbliższych odjazdów…</div>');
+      marker.on("click",()=>showStopDepartures(stop,marker));
+      entry={marker,stop};
+      stopMarkers.set(key,entry);
+      marker.addTo(stopLayer);
+    } else {
+      entry.stop=stop;
+      updateStopMarkerPosition(entry.marker,cluster.point);
+      if(!stopLayer.hasLayer(entry.marker)) entry.marker.addTo(stopLayer);
+    }
+  });
+
+  stopMarkers.forEach((entry,key)=>{
+    if(!visibleStops.has(key)) {
+      stopLayer.removeLayer(entry.marker);
+      stopMarkers.delete(key);
+    }
+  });
+  stopClusterMarkers.forEach((entry,key)=>{
+    if(!visibleClusters.has(key)) {
+      stopLayer.removeLayer(entry.marker);
+      stopClusterMarkers.delete(key);
+    }
+  });
+}
+function escapeHtml(value) {
+  return String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+}
+function searchStops() {
+  const q=$("stopSearch").value.trim().toLocaleLowerCase("pl"), host=$("stopSearchResults");
+  host.replaceChildren(); if(!q || !gtfsLoaded) return;
+  const matches=[];
+  for(const stop of gtfs.stops) {
+    let name=stopSearchNames.get(stop);
+    if(name===undefined) {
+      name=String(stop.stop_name||"").toLocaleLowerCase("pl");
+      stopSearchNames.set(stop,name);
+    }
+    if(name.includes(q)) {
+      matches.push(stop);
+      if(matches.length===8) break;
+    }
+  }
+  matches.forEach(stop=>{
+    const item=document.createElement("div"); item.className="stop-result";
+    item.textContent=stop.stop_name+(stop.stop_code?" · "+stop.stop_code:"");
+    item.addEventListener("click",()=>{
+      const lat=Number(stop.stop_lat), lon=Number(stop.stop_lon);
+      if(mapReady && Number.isFinite(lat) && Number.isFinite(lon)) {
+        map.setView([lat,lon],map.getMaxZoom(),{animate:false});
+        renderStopMarkers();
+        const found=stopMarkers.get(stop.stop_id);
+        if(found) { found.marker.openPopup(); showStopDepartures(stop,found.marker); }
+      }
+      host.replaceChildren();
+    }); host.append(item);
+  });
+  if(!matches.length) {const empty=document.createElement("div");empty.className="stop-result stop-muted";empty.textContent="Nie znaleziono przystanku.";host.append(empty);}
+}
+async function getStopDepartures(stopId) {
+  if(stopDepartureCache.has(stopId)) return stopDepartureCache.get(stopId);
+  if(!gtfsStopTimesFile) throw new Error("Brak danych odjazdów GTFS");
+  // Skanujemy plik tylko na żądanie i zapamiętujemy wyłącznie kilka najbliższych odjazdów.
+  if(stopDepartureScanPromise) await stopDepartureScanPromise;
+  const task=(async()=>{
+    const active=activeGtfsServices(new Date().toLocaleDateString("en-CA"));
+    const trips=new Map(gtfs.trips.filter(t=>active.has(t.service_id)).map(t=>[t.trip_id,t]));
+    const routes=new Map(gtfs.routes.map(r=>[r.route_id,r]));
+    const found=[];
+    let ix=null;
+    await scanGtfsStopTimes((cols,headers)=>{
+      if(!ix) {
+        ix={trip:headers.indexOf("trip_id"),arrival:headers.indexOf("arrival_time"),departure:headers.indexOf("departure_time"),stop:headers.indexOf("stop_id")};
+        if(Object.values(ix).some(n=>n<0)) throw new Error("Nieprawidłowy plik odjazdów");
+      }
+      if(cols[ix.stop]!==stopId) return;
+      const trip=trips.get(cols[ix.trip]); if(!trip) return;
+      const time=cols[ix.departure]||cols[ix.arrival]; if(!time) return;
+      found.push({time,route:routes.get(trip.route_id)?.route_short_name||trip.route_id,headsign:trip.trip_headsign||""});
+    });
+    const secondsNow=(()=>{const d=new Date();return d.getHours()*3600+d.getMinutes()*60+d.getSeconds();})();
+    found.sort((a,b)=>a.time.localeCompare(b.time));
+    const upcoming=found.filter(x=>gtfsTimeSeconds(x.time)>=secondsNow-60).slice(0,8);
+    stopDepartureCache.set(stopId,upcoming);
+    if(stopDepartureCache.size>20) stopDepartureCache.delete(stopDepartureCache.keys().next().value);
+    return upcoming;
+  })();
+  stopDepartureScanPromise=task;
+  try { return await task; } finally { if(stopDepartureScanPromise===task) stopDepartureScanPromise=null; }
+}
+function gtfsTimeSeconds(value) {
+  const p=String(value||"").split(":").map(Number);
+  return (p[0]||0)*3600+(p[1]||0)*60+(p[2]||0);
+}
+async function showStopDepartures(stop,marker) {
+  const title='<div class="stop-popup-title">'+escapeHtml(stop.stop_name||"Przystanek")+'</div>';
+  marker.setPopupContent(title+'<div class="stop-muted">Wczytywanie odjazdów…</div>').openPopup();
+  try {
+    const rows=await getStopDepartures(stop.stop_id);
+    const body=rows.length?rows.map(x=>'<div class="stop-departure"><strong>'+escapeHtml(x.time.slice(0,5))+' · '+escapeHtml(x.route)+'</strong><span>'+escapeHtml(x.headsign||"—")+'</span></div>').join(""):'<div class="stop-muted">Brak kolejnych odjazdów w dzisiejszym rozkładzie.</div>';
+    marker.setPopupContent(title+'<div class="stop-departures">'+body+'</div><div class="stop-muted" style="margin-top:7px">Rozkład GTFS · dzisiaj</div>').openPopup();
+  } catch(error) { marker.setPopupContent(title+'<div class="stop-muted">Nie udało się pobrać odjazdów: '+escapeHtml(error.message)+'</div>').openPopup(); }
+}
+
+/* LISTA POJAZDÓW */
+
+function setElementText(element,value) {
+const text=String(value ?? "");
+if(element.textContent!==text) element.textContent=text;
+}
+
+function updateVehicleElement(div,v) {
+const id=getId(v);
+const record=getVehicleRecord(v);
+const fields=div._vehicleFields;
+div.classList.toggle("selected",selectedVehicle===id);
+setElementText(fields.line,getVehicleRoute(v)||"—");
+setElementText(fields.direction,getVehicleDirection(v)||"Nie podano");
+setElementText(fields.meta,"Nr "+(getVehicleFleetNumber(v)||"Nie podano")+" · "+(v.speed ?? "—")+" km/h");
+setElementText(fields.database,getVehicleType(v,record)+" · "+getVehicleOperator(v,record));
+setElementText(fields.delay,delayLabel(v));
+fields.delay.classList.toggle("late",getDelay(v)>180);
+}
+
+function createVehicleElement(v) {
+const id=getId(v);
+const div=document.createElement("div");
+div.className="vehicle";
+const line=document.createElement("div");
+line.className="line";
+const info=document.createElement("div");
+info.className="vehicle-info";
+const direction=document.createElement("strong");
+const meta=document.createElement("small");
+const database=document.createElement("small");
+database.className="vehicle-database";
+info.append(direction,meta,database);
+const delay=document.createElement("div");
+delay.className="delay";
+div.append(line,info,delay);
+div._vehicleFields={line,direction,meta,database,delay};
+div.addEventListener("click",()=>selectVehicle(id));
+updateVehicleElement(div,v);
+return div;
+}
+
+function renderList(inputId,listId,countId,mapOnly=false) {
+
+const query = $(inputId).value.trim().toLocaleLowerCase("pl");
+const listKey=[vehiclesRevision,vehicleDatabaseRevision,query,vehicleSortMode,selectedVehicle,vehicleDatabaseLoaded,mapOnly?getMapFilterSignature():""].join("|");
+if(renderedListKeys.get(listId)===listKey) return;
+
+const sourceVehicles=mapOnly?getMapFilteredVehicles():vehicles;
+const filtered = sourceVehicles.filter(v=>{
+const record=getVehicleRecord(v);
+return [
+  getVehicleRoute(v),
+  getVehicleDirection(v),
+  getVehicleFleetNumber(v),
+  getVehicleService(v),
+  getId(v),
+  getVehicleType(v,record),
+  getVehicleOperator(v,record),
+  getVehicleBrand(record,v),
+  getVehicleModel(record,v)
+].some(x=>String(x ?? "").toLowerCase().includes(query));
+});
+
+// Sortowanie zależne od wybranego przełącznika.
+const compareText=(x,y)=>String(x ?? "").localeCompare(String(y ?? ""), "pl", {numeric:true,sensitivity:"base"});
+filtered.sort((a,b)=>{
+  if(vehicleSortMode==="fleet") {
+    return compareText(a.vehicleCode ?? getId(a), b.vehicleCode ?? getId(b)) ||
+      compareText(a.routeShortName,b.routeShortName) ||
+      compareText(a.headsign,b.headsign);
+  }
+  return compareText(a.routeShortName,b.routeShortName) ||
+    compareText(a.headsign,b.headsign) ||
+    compareText(a.vehicleCode ?? getId(a),b.vehicleCode ?? getId(b));
+});
+
+const list = $(listId);
+const countText=filtered.length+" wyników";
+if($(countId).textContent!==countText) $(countId).textContent=countText;
+let elementCache=vehicleElementsByList.get(listId);
+if(!elementCache) {
+  elementCache=new Map();
+  vehicleElementsByList.set(listId,elementCache);
+}
+
+if (!filtered.length) {
+elementCache.forEach(element=>element.remove());
+elementCache.clear();
+if(list.children.length!==1 || !list.firstElementChild || !list.firstElementChild.classList.contains("empty")) {
+  const empty=document.createElement("div");
+  empty.className="empty";
+  empty.textContent="Brak pojazdów.";
+  list.replaceChildren(empty);
+}
+renderedListKeys.set(listId,listKey);
+return;
+
+}
+
+const visibleIds=new Set();
+const elements=filtered.map(v=>{
+  const id=getId(v);
+  visibleIds.add(id);
+  let element=elementCache.get(id);
+  if(!element) {
+    element=createVehicleElement(v);
+    elementCache.set(id,element);
+  } else {
+    updateVehicleElement(element,v);
+  }
+  return element;
+});
+elementCache.forEach((element,id)=>{
+  if(!visibleIds.has(id)) {
+    element.remove();
+    elementCache.delete(id);
+  }
+});
+elements.forEach((element,index)=>{
+  if(list.children[index]!==element) list.insertBefore(element,list.children[index]||null);
+});
+while(list.children.length>elements.length) list.lastElementChild.remove();
+renderedListKeys.set(listId,listKey);
+
+}
+
+function renderVehicles() {
+
+renderMapFilterOptions();
+renderList("search","vehicleList","count",true);
+renderList("search2","vehicleList2","count2");
+
+}
+
+/* TRASA WYBRANEGO POJAZDU */
+
+function clearSelectedRoute() {
+  if(selectedRouteLayer && mapReady) map.removeLayer(selectedRouteLayer);
+  selectedRouteLayer=null;
+}
+
+function normalizeDirection(value) {
+  return String(value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+}
+
+function findVehicleTrip(v) {
+  if(!gtfsLoaded || !gtfs.trips.length) return null;
+  const tripId=String(v.tripId ?? v.trip_id ?? v.tripID ?? v.trip?.tripId ?? v.trip?.trip_id ?? "").trim();
+  if(tripId) {
+    const exact=gtfs.trips.find(t=>t.trip_id===tripId);
+    if(exact) return exact;
+  }
+  const routeName=String(v.routeShortName ?? "").trim().toLowerCase();
+  const headsign=normalizeDirection(v.headsign ?? v.destination ?? v.direction);
+  if(!routeName) return null;
+  const routeIds=new Set(gtfs.routes.filter(r=>String(r.route_short_name ?? "").trim().toLowerCase()===routeName).map(r=>r.route_id));
+  let matches=gtfs.trips.filter(t=>routeIds.has(t.route_id) && t.shape_id && gtfsShapes.has(t.shape_id));
+  if(headsign) {
+    const directed=matches.filter(t=>normalizeDirection(t.trip_headsign)===headsign);
+    if(directed.length) matches=directed;
+  }
+  return matches.length===1 ? matches[0] : null;
+}
+
+async function findVehicleTripForSchedule(v) {
+  const direct=findVehicleTrip(v);
+  if(direct) return direct;
+  if(!gtfsLoaded || !gtfsStopTimesFile) return null;
+  const routeName=String(v.routeShortName ?? "").trim().toLowerCase();
+  if(!routeName) return null;
+  const routeIds=new Set(gtfs.routes.filter(r=>String(r.route_short_name ?? "").trim().toLowerCase()===routeName).map(r=>r.route_id));
+  let candidates=gtfs.trips.filter(t=>routeIds.has(t.route_id)&&t.shape_id&&gtfsShapes.has(t.shape_id));
+  if(!candidates.length) candidates=gtfs.trips.filter(t=>routeIds.has(t.route_id));
+  const headsign=normalizeDirection(v.headsign ?? v.destination ?? v.direction);
+  if(headsign) {
+    const directed=candidates.filter(t=>normalizeDirection(t.trip_headsign).includes(headsign)||headsign.includes(normalizeDirection(t.trip_headsign)));
+    if(directed.length) candidates=directed;
+  }
+  if(candidates.length===1) return candidates[0];
+
+  // Ustal rzeczywisty kurs na podstawie godzin pierwszego i ostatniego przystanku.
+  // Skan strumieniowy przechowuje wyłącznie granice kursów z tej jednej linii.
+  const ids=new Set(candidates.map(t=>t.trip_id)), bounds=new Map();
+  let indexes=null;
+  await scanGtfsStopTimes((cols,headers)=>{
+    if(!indexes) {
+      indexes={trip:headers.indexOf("trip_id"),arrival:headers.indexOf("arrival_time"),departure:headers.indexOf("departure_time"),sequence:headers.indexOf("stop_sequence")};
+      if(Object.values(indexes).some(i=>i<0)) throw new Error("Brak kolumn czasu w stop_times.txt");
+    }
+    const id=cols[indexes.trip]; if(!ids.has(id)) return;
+    const seq=Number(cols[indexes.sequence])||0;
+    const time=cols[indexes.departure]||cols[indexes.arrival]; if(!time) return;
+    let x=bounds.get(id);
+    if(!x) bounds.set(id,x={firstSeq:seq,first:time,lastSeq:seq,last:time});
+    if(seq<x.firstSeq){x.firstSeq=seq;x.first=time;}
+    if(seq>=x.lastSeq){x.lastSeq=seq;x.last=time;}
+  });
+  const now=new Date(), nowSec=now.getHours()*3600+now.getMinutes()*60+now.getSeconds();
+  const scheduled=v.scheduledTripStartTime?new Date(v.scheduledTripStartTime):null;
+  const scheduledSec=scheduled&&!isNaN(scheduled.getTime())?scheduled.getHours()*3600+scheduled.getMinutes()*60:null;
+  let best=null,bestScore=Infinity;
+  for(const trip of candidates) {
+    const x=bounds.get(trip.trip_id); if(!x) continue;
+    const first=gtfsTimeSeconds(x.first),last=gtfsTimeSeconds(x.last);
+    const active=nowSec>=first-180&&nowSec<=last+600;
+    let score=active?0:Math.min(Math.abs(nowSec-first),Math.abs(nowSec-last))+10000;
+    if(scheduledSec!==null) score+=Math.abs(first-scheduledSec)*0.15;
+    if(score<bestScore){bestScore=score;best=trip;}
+  }
+  return best;
+}
+function routeBearing(a,b) {
+  const rad=Math.PI/180, y=Math.sin((b[1]-a[1])*rad)*Math.cos(b[0]*rad);
+  const x=Math.cos(a[0]*rad)*Math.sin(b[0]*rad)-Math.sin(a[0]*rad)*Math.cos(b[0]*rad)*Math.cos((b[1]-a[1])*rad);
+  return (Math.atan2(y,x)*180/Math.PI+360)%360;
+}
+
+async function showVehicleRoute(v,trip) {
+  clearSelectedRoute();
+  if(!mapReady || !gtfsLoaded || !trip) return false;
+  let coordinates=[];
+  const shapeKey=trip.shape_id||"";
+  if(shapeKey && routeCoordinatesCache.has(shapeKey)) coordinates=routeCoordinatesCache.get(shapeKey);
+  else {
+    const points=shapeKey ? gtfsShapes.get(shapeKey) : null;
+    if(points?.length>1) {
+      coordinates=points.map(point=>point.position);
+      if(shapeKey) {
+        routeCoordinatesCache.set(shapeKey,coordinates);
+        if(routeCoordinatesCache.size>MAX_ROUTE_CACHE) routeCoordinatesCache.delete(routeCoordinatesCache.keys().next().value);
+      }
+    }
+  }
+  // Awaryjnie odtwórz przebieg kursu z kolejności przystanków, gdy GTFS nie ma geometrii shape.
+  if(coordinates.length<2 && gtfsStopTimesFile) {
+    const tripRows=await getGtfsStopTimesForTrip(trip.trip_id);
+    const stopMap=gtfsStopsById||(gtfsStopsById=new Map(gtfs.stops.map(stop=>[stop.stop_id,stop])));
+    coordinates=tripRows
+      .sort((a,b)=>Number(a.stop_sequence)-Number(b.stop_sequence))
+      .map(row=>stopMap.get(row.stop_id))
+      .filter(stop=>stop && Number.isFinite(Number(stop.stop_lat)) && Number.isFinite(Number(stop.stop_lon)))
+      .map(stop=>[Number(stop.stop_lat),Number(stop.stop_lon)]);
+  }
+  if(coordinates.length<2) return false;
+  // Zachowaj szczegóły przebiegu, ale ogranicz liczbę punktów dla płynnego renderowania.
+  if(coordinates.length>2200) {
+    const step=Math.ceil(coordinates.length/2200);
+    coordinates=coordinates.filter((point,index)=>index%step===0 || index===coordinates.length-1);
+  }
+  const casing=L.polyline(coordinates,{color:"#071426",weight:12,opacity:.9,lineCap:"round",lineJoin:"round",interactive:false});
+  const route=L.polyline(coordinates,{color:"#00a6ff",weight:7,opacity:1,lineCap:"round",lineJoin:"round",dashArray:null,interactive:false});
+  const layers=[casing,route];
+  const projected=coordinates.map(point=>map.latLngToLayerPoint(point));
+  let totalProjectedLength=0;
+  for(let i=1;i<projected.length;i++) {
+    totalProjectedLength+=Math.hypot(projected[i].x-projected[i-1].x,projected[i].y-projected[i-1].y);
+  }
+  const arrowSpacingPx=Math.max(35,totalProjectedLength/MAX_ROUTE_ARROW_MARKERS);
+  let distanceToNextArrow=arrowSpacingPx;
+  let arrowCount=0;
+  for(let i=1;i<projected.length;i++) {
+    if(arrowCount>=MAX_ROUTE_ARROW_MARKERS) break;
+    const a=projected[i-1], b=projected[i];
+    const dx=b.x-a.x, dy=b.y-a.y;
+    const segmentLength=Math.hypot(dx,dy);
+    if(segmentLength<0.5) continue;
+    while(distanceToNextArrow<=segmentLength) {
+      const t=distanceToNextArrow/segmentLength;
+      const arrowPoint=L.point(a.x+dx*t,a.y+dy*t);
+      const bearing=(Math.atan2(dx,-dy)*180/Math.PI+360)%360;
+      const icon=L.divIcon({
+        className:"vehicle-route-arrow-icon",
+        html:'<div style="width:20px;height:20px;display:flex;align-items:center;justify-content:center;transform:rotate('+bearing+'deg);filter:drop-shadow(0 1px 2px #001)"><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M12 2 L21 21 L12 16 L3 21 Z" fill="#ffffff" stroke="#075985" stroke-width="1.7" stroke-linejoin="round"/></svg></div>',
+        iconSize:[20,20],iconAnchor:[10,10]
+      });
+      layers.push(L.marker(map.layerPointToLatLng(arrowPoint),{icon,interactive:false,keyboard:false,zIndexOffset:1800}));
+      distanceToNextArrow+=arrowSpacingPx;
+      arrowCount++;
+    }
+    distanceToNextArrow-=segmentLength;
+  }
+  selectedRouteLayer=L.layerGroup(layers).addTo(map);
+  const id=getId(v);
+  if(markers[id]) markers[id].setZIndexOffset(2200);
+  return true; // Nie zmieniaj poziomu zoomu ani widoku mapy tutaj.
+}
+
+// Czyta rozpakowany plik ZIP porcjami, bez tworzenia jednego wielkiego stringa.
+async function scanGtfsStopTimes(onRow) {
+  if(!gtfsStopTimesFile) throw new Error("Brak pliku stop_times.txt");
+  return new Promise((resolve,reject)=>{
+    let buffer="",headers=null,settled=false;
+    const stream=gtfsStopTimesFile.internalStream("string");
+    const finishError=e=>{if(settled)return;settled=true;reject(e);};
+    const processLine=line=>{
+      line=line.replace(/\r$/,"");
+      if(!headers) {headers=line.split(",");return;}
+      if(line) onRow(line.split(","),headers);
+    };
+    stream.on("data",chunk=>{
+      if(settled)return;
+      buffer+=chunk;
+      let lineStart=0,nl;
+      while((nl=buffer.indexOf("\n",lineStart))!==-1) {
+        const line=buffer.slice(lineStart,nl);
+        lineStart=nl+1;
+        try {processLine(line);} catch(e) {stream.pause();finishError(e);return;}
+      }
+      buffer=buffer.slice(lineStart);
+    });
+    stream.on("error",finishError);
+    stream.on("end",()=>{
+      if(settled)return;
+      try {
+        if(buffer) {
+          processLine(buffer);
+        }
+        settled=true;resolve(headers||[]);
+      } catch(e) {finishError(e);}
+    });
+    stream.resume();
+  });
+}
+
+async function getGtfsStopTimesForTrip(tripId) {
+  if(gtfsStopTimesByTrip.has(tripId)) {
+    const rows=gtfsStopTimesByTrip.get(tripId);
+    gtfsStopTimesByTrip.delete(tripId);
+    gtfsStopTimesByTrip.set(tripId,rows);
+    return rows;
+  }
+  if(gtfsStopTimesLoads.has(tripId)) return gtfsStopTimesLoads.get(tripId);
+
+  const load=(async()=>{
+    const rows=[];
+    let ix=null;
+    await scanGtfsStopTimes((cols,headers)=>{
+      if(!ix) {
+        ix={trip:headers.indexOf("trip_id"),arrival:headers.indexOf("arrival_time"),departure:headers.indexOf("departure_time"),stop:headers.indexOf("stop_id"),sequence:headers.indexOf("stop_sequence")};
+        if(Object.values(ix).some(x=>x<0)) throw new Error("Brak wymaganych kolumn stop_times.txt");
+      }
+      if(cols[ix.trip]!==tripId) return;
+      rows.push({trip_id:tripId,arrival_time:cols[ix.arrival],departure_time:cols[ix.departure],stop_id:cols[ix.stop],stop_sequence:Number(cols[ix.sequence])||0});
+    });
+    rows.sort((a,b)=>a.stop_sequence-b.stop_sequence);
+    return rows;
+  })();
+  gtfsStopTimesLoads.set(tripId,load);
+
+  try {
+    const rows=await load;
+    gtfsStopTimesLoads.delete(tripId);
+    gtfsStopTimesByTrip.set(tripId,rows);
+    if(gtfsStopTimesByTrip.size>MAX_CACHED_TRIP_STOP_TIMES) {
+      gtfsStopTimesByTrip.delete(gtfsStopTimesByTrip.keys().next().value);
+    }
+    return rows;
+  } catch(error) {
+    gtfsStopTimesLoads.delete(tripId);
+    throw error;
+  }
+}
+async function renderVehicleNextStops(v,host,trip,token) {
+  host.innerHTML='<h4>📍 Następne przystanki</h4><div class="vehicle-next-note">Wczytywanie rozkładu…</div>';
+  try {
+    if(!trip) trip=await findVehicleTripForSchedule(v);
+    if(token!==undefined && token!==selectedVehicleToken) return;
+    if(!gtfsLoaded || !gtfsStopTimesFile || !trip) {
+      host.innerHTML='<h4>📍 Następne przystanki</h4><div class="vehicle-next-note">Nie udało się dopasować aktywnego kursu. Sprawdź kierunek lub identyfikator kursu w danych pojazdu.</div>';
+      return;
+    }
+    const rows=await getGtfsStopTimesForTrip(trip.trip_id);
+    if(token!==undefined && token!==selectedVehicleToken) return;
+    const stopMap=gtfsStopsById||(gtfsStopsById=new Map(gtfs.stops.map(st=>[st.stop_id,st])));
+    const now=new Date(), nowSec=now.getHours()*3600+now.getMinutes()*60+now.getSeconds();
+    const delay=Number(v.delay)||0;
+    const upcoming=rows.map(row=>({...row,estimated:gtfsTimeSeconds(row.arrival_time||row.departure_time)+delay})).filter(row=>row.estimated>=nowSec-30).slice(0,6);
+    host.innerHTML='<h4>📍 Następne przystanki</h4>';
+    if(!upcoming.length) {
+      const note=document.createElement("div"); note.className="vehicle-next-note"; note.textContent="Brak kolejnych przystanków w bieżącym kursie."; host.append(note); return;
+    }
+    upcoming.forEach(row=>{
+      const stop=stopMap.get(row.stop_id), eta=row.estimated;
+      const minutes=Math.max(0,Math.ceil((eta-nowSec)/60));
+      const timeText=String(Math.floor((eta%86400)/3600)).padStart(2,"0")+":"+String(Math.floor((eta%3600)/60)).padStart(2,"0");
+      const line=document.createElement("div"); line.className="vehicle-next-row";
+      const time=document.createElement("span"); time.className="vehicle-next-time"; time.textContent=timeText;
+      const name=document.createElement("span"); name.className="vehicle-next-name"; name.textContent=stop?.stop_name||row.stop_id;
+      const countdown=document.createElement("span"); countdown.className="vehicle-next-count"; countdown.textContent=minutes===0?"za chwilę":"za "+minutes+" min";
+      line.append(time,name,countdown); host.append(line);
+    });
+    const note=document.createElement("div"); note.className="vehicle-next-note"; note.textContent="Kierunek: "+(trip.trip_headsign||v.headsign||"—")+". Rozkład GTFS skorygowany o opóźnienie pojazdu.";
+    host.append(note);
+  } catch(error) {
+    if(token!==undefined && token!==selectedVehicleToken) return;
+    host.innerHTML='<h4>📍 Następne przystanki</h4><div class="vehicle-next-note">Błąd odczytu rozkładu: '+escapeHtml(error.message)+'</div>';
+  }
+}
+
+/* SZCZEGÓŁY */
+
+function clearVehicleSelection() {
+  selectedVehicleToken++;
+  renderedListKeys.clear();
+  if(selectedVehicle && markers[selectedVehicle]) markers[selectedVehicle].setZIndexOffset(0);
+  selectedVehicle=null;
+  clearSelectedRoute();
+  $("details").textContent="Wybierz pojazd z listy lub mapy.";
+  renderVehicles();
+}
+function selectVehicle(id) {
+  const v = vehicles.find(x => getId(x) === String(id));
+  if (!v) return;
+
+  selectedVehicle = String(id);
+  renderedListKeys.clear();
+  const token = ++selectedVehicleToken;
+  const pos = getPosition(v);
+  const record = getVehicleRecord(v);
+  const speed = getVehicleField(v,["speed","vehicleSpeed","speedKmh","speed_kmh"]);
+  const speedValue = speed === null || !Number.isFinite(Number(speed)) || Number(speed)<0
+    ? "Nie podano" : Number(speed)+" km/h";
+  const delay = getVehicleField(v,["delay","delaySeconds","delay_seconds"]);
+  const delayValue = delay === null || !Number.isFinite(Number(delay))
+    ? "Nie podano" : delayLabel({...v,delay:Number(delay)});
+  const scheduledStart = getVehicleField(v,["scheduledTripStartTime","scheduled_trip_start_time","tripStartTime","startTime"]);
+  const updated = getVehicleField(v,["generated","lastUpdated","last_updated","updatedAt","timestamp"]);
+
+  // Najpierw pokaż szczegóły — nie czekaj na wolne skanowanie GTFS na telefonie.
+  const fields = [
+    ["Linia", getVehicleRoute(v) || "Nie podano"],
+    ["Kierunek", getVehicleDirection(v) || "Nie podano"],
+    ["Typ pojazdu", getVehicleType(v,record)],
+    ["Przewoźnik", getVehicleOperator(v,record)],
+    ["Numer taborowy", getVehicleFleetNumber(v) || "Nie podano"],
+    ["Marka / model", [getVehicleBrand(record,v),getVehicleModel(record,v)].filter(Boolean).join(" ") || "Nie podano"],
+    ["Rok produkcji", getVehicleProductionYear(record,v) || "Nie podano"],
+    ["Brygada", getVehicleService(v) || "Nie podano"],
+    ["Prędkość", speedValue],
+    ["Opóźnienie", delayValue],
+    ["Rozpoczęcie kursu", scheduledStart === null ? "Nie podano" : formatTime(scheduledStart)],
+    ["Ostatnia aktualizacja", updated === null ? "Nie podano" : formatTime(updated)]
+  ];
+
+  const container = document.createElement("div");
+  container.className = "details";
+  fields.forEach(([name, value]) => {
+    const box = document.createElement("div");
+    box.className = name==="Kierunek" ? "detail detail-direction" : "detail";
+    const label = document.createElement("small");
+    label.textContent = name;
+    const val = document.createElement("strong");
+    val.textContent = value ?? "Nie podano";
+    box.append(label, val);
+    container.appendChild(box);
+  });
+
+  const fleetNumber=getVehicleFleetNumber(v);
+  if (!record && fleetNumber) {
+    const notice=document.createElement("div");
+    notice.className="vehicle-database-notice";
+    notice.style.gridColumn="1 / -1";
+    const match=getVehicleRecordMatch(v);
+    const missingFleetAttributes=[
+      ["przewoźnik",getVehicleOperator(v,record)],
+      ["marka",getVehicleBrand(record,v)],
+      ["model",getVehicleModel(record,v)],
+      ["rok produkcji",getVehicleProductionYear(record,v)]
+    ].filter(([,value])=>!value).map(([label])=>label);
+    const missingText=missingFleetAttributes.length
+      ? " Live API nie udostępnia: "+missingFleetAttributes.join(", ")+"."
+      : " Atrybuty uzupełniono z live API.";
+    notice.textContent=match.reason==="ambiguous_official_code"
+      ? "Kod "+fleetNumber+" jest niejednoznaczny w bazie ZTM ("+match.codes.join(", ")+")."
+      : match.reason==="conflicting_code_aliases"
+        ? "Pola kodu pojazdu wskazują różne rekordy ZTM: "+match.codes.join(", ")+"."
+        : vehicleDatabaseLoaded
+          ? "Numer taborowy "+fleetNumber+" nie występuje w lokalnym indeksie oficjalnej bazy ZTM ("+vehicleDatabaseRecordCount+" rekordów)."
+      : vehicleDatabaseLoadError
+        ? "Nie można zweryfikować numeru taborowego "+fleetNumber+" w bazie ZTM ("+vehicleDatabaseLoadError+")."
+        : "Baza ZTM jest ładowana; numer taborowy "+fleetNumber+" nie ma jeszcze dopasowanego rekordu.";
+    notice.append(document.createTextNode(missingText+" Źródło: "));
+    const sourceLink=document.createElement("a");
+    sourceLink.href=VEHICLE_DATABASE_URL;
+    sourceLink.target="_blank";
+    sourceLink.rel="noopener noreferrer";
+    sourceLink.textContent="oficjalny JSON ZTM";
+    notice.append(sourceLink);
+    container.append(notice);
+  }
+
+  const nextStops = document.createElement("section");
+  nextStops.className = "vehicle-next-stops";
+  nextStops.innerHTML = '<h4>📍 Następne przystanki</h4><div class="vehicle-next-note">Wczytywanie rozkładu…</div>';
+  container.append(nextStops);
+  $("details").replaceChildren(container);
+  renderVehicles();
+
+  if (pos && mapReady) {
+    // Centruj bez zmiany poziomu przybliżenia; nie blokuj panelu szczegółów.
+    map.panTo(pos, { animate: false });
+  }
+
+  // Najpierw narysuj trasę, jeśli identyfikator/kierunek jednoznacznie wskazuje kurs.
+  // Nie czekaj z trasą na skanowanie dużego stop_times.txt.
+  const directTrip = gtfsLoaded ? findVehicleTrip(v) : null;
+  if (directTrip && pos && mapReady) {
+    showVehicleRoute(v, directTrip).catch(error => console.warn("Nie udało się narysować trasy:", error));
+  }
+
+  // Dopasowanie dokładnego kursu i odjazdów wykonuj w tle.
+  (async () => {
+    try {
+      const trip = directTrip || (gtfsLoaded ? await findVehicleTripForSchedule(v) : null);
+      if (token !== selectedVehicleToken || selectedVehicle !== String(id)) return;
+      if (pos && mapReady && trip && trip !== directTrip) await showVehicleRoute(v, trip);
+      if (token !== selectedVehicleToken || selectedVehicle !== String(id)) return;
+      await renderVehicleNextStops(v, nextStops, trip, token);
+    } catch (error) {
+      if (token !== selectedVehicleToken) return;
+      nextStops.innerHTML = '<h4>📍 Następne przystanki</h4><div class="vehicle-next-note">Nie udało się wczytać kursu: ' + escapeHtml(error.message || error) + '</div>';
+    }
+  })();
+}
+/* ROZKŁADY BRYGADOWE GTFS */
+
+function parseGtfsCsv(csv) {
+  const rows = [];
+  let row = [], field = "", quoted = false;
+  for (let i=0;i<csv.length;i++) {
+    const ch=csv[i], next=csv[i+1];
+    if (quoted) {
+      if (ch === '"' && next === '"') { field+='"'; i++; }
+      else if (ch === '"') quoted=false;
+      else field+=ch;
+    } else if (ch === '"') quoted=true;
+    else if (ch === ",") { row.push(field); field=""; }
+    else if (ch === "\n") {
+      row.push(field.replace(/\r$/,""));
+      if (row.some(x=>x!=="")) rows.push(row);
+      row=[]; field="";
+    } else field+=ch;
+  }
+  if (field.length || row.length) { row.push(field.replace(/\r$/,"")); rows.push(row); }
+  if (!rows.length) return [];
+  const headers=rows.shift();
+  return rows.map(values=>{
+    const item={};
+    headers.forEach((key,index)=>item[key]=values[index] ?? "");
+    return item;
+  });
+}
+
+function gtfsDate(dateValue) {
+  return String(dateValue || "").replaceAll("-","");
+}
+
+function activeGtfsServices(dateValue) {
+  const date=gtfsDate(dateValue);
+  const day=new Date(dateValue+"T12:00:00").getDay();
+  const weekday=["sunday","monday","tuesday","wednesday","thursday","friday","saturday"][day];
+  const active=new Set(gtfs.calendar
+    .filter(c=>c.start_date<=date && c.end_date>=date && c[weekday]==="1")
+    .map(c=>c.service_id));
+  gtfs.calendarDates.filter(x=>x.date===date).forEach(x=>{
+    if (x.exception_type==="1") active.add(x.service_id);
+    if (x.exception_type==="2") active.delete(x.service_id);
+  });
+  return active;
+}
+
+function dutyFromTripId(tripId) {
+  const parts=String(tripId || "").split("_");
+  return parts.length>=3 ? parts[parts.length-1] : "";
+}
+
+async function fetchGtfsArchive(status) {
+  let cache=null, cachedResponse=null;
+  if(window.caches && typeof window.caches.open==="function") {
+    try {
+      cache=await window.caches.open(GTFS_CACHE_NAME);
+      cachedResponse=await cache.match(GTFS_URL);
+    } catch(error) {
+      console.warn("Nie udało się odczytać cache GTFS:",error);
+      cache=null;
+    }
+  }
+  const fetchAndCache=async()=>{
+    const response=await fetch(GTFS_URL,{cache:"no-store"});
+    if(!response.ok) throw new Error("GTFS HTTP "+response.status);
+    if(cache) {
+      try {
+        await cache.put(GTFS_URL,response.clone());
+      } catch(error) {
+        console.warn("Nie udało się zapisać cache GTFS:",error);
+      }
+    }
+    return response;
+  };
+  if(cachedResponse) {
+    status.textContent="Wczytywanie zapisanych rozkładów GTFS…";
+    fetchAndCache().catch(error=>console.warn("Aktualizacja cache GTFS nie powiodła się:",error));
+    return {response:cachedResponse,fromCache:true};
+  }
+  return {response:await fetchAndCache(),fromCache:false};
+}
+
+async function readGtfsShapes(file) {
+  const shapes=new Map();
+  if(!file) return shapes;
+  await new Promise((resolve,reject)=>{
+    let buffer="",indexes=null,settled=false;
+    const stream=file.internalStream("string");
+    const fail=error=>{
+      if(settled) return;
+      settled=true;
+      reject(error);
+    };
+    const processLine=line=>{
+      line=line.replace(/\r$/,"");
+      if(!indexes) {
+        const headers=line.split(",");
+        indexes={
+          id:headers.indexOf("shape_id"),
+          lat:headers.indexOf("shape_pt_lat"),
+          lon:headers.indexOf("shape_pt_lon"),
+          sequence:headers.indexOf("shape_pt_sequence")
+        };
+        if(Object.values(indexes).some(index=>index<0)) throw new Error("Nieprawidłowy plik shapes.txt");
+        return;
+      }
+      if(!line) return;
+      const columns=line.split(",");
+      const id=columns[indexes.id];
+      const lat=Number(columns[indexes.lat]),lon=Number(columns[indexes.lon]);
+      if(!id || !Number.isFinite(lat) || !Number.isFinite(lon)) return;
+      if(!shapes.has(id)) shapes.set(id,[]);
+      shapes.get(id).push({sequence:Number(columns[indexes.sequence])||0,position:[lat,lon]});
+    };
+    stream.on("data",chunk=>{
+      if(settled) return;
+      buffer+=chunk;
+      let lineStart=0,newline;
+      while((newline=buffer.indexOf("\n",lineStart))!==-1) {
+        try {
+          processLine(buffer.slice(lineStart,newline));
+        } catch(error) {
+          stream.pause();
+          fail(error);
+          return;
+        }
+        lineStart=newline+1;
+      }
+      buffer=buffer.slice(lineStart);
+    });
+    stream.on("error",fail);
+    stream.on("end",()=>{
+      if(settled) return;
+      try {
+        if(buffer) processLine(buffer);
+        shapes.forEach(points=>points.sort((a,b)=>a.sequence-b.sequence));
+        settled=true;
+        resolve(shapes);
+      } catch(error) {
+        fail(error);
+      }
+    });
+    stream.resume();
+  });
+  return shapes;
+}
+
+async function loadGtfs() {
+  const status=$("gtfsStatus");
+  try {
+    status.textContent="Pobieranie oficjalnego pliku GTFS…";
+    if (!window.JSZip) throw new Error("Nie załadowała się biblioteka do odczytu ZIP");
+    const {response,fromCache}=await fetchGtfsArchive(status);
+    const zip=await JSZip.loadAsync(await response.arrayBuffer());
+    const read=async name=>{
+      const file=zip.file(name);
+      return file ? parseGtfsCsv(await file.async("string")) : [];
+    };
+    const [routes,trips,stops,calendar,calendarDates,shapes]=await Promise.all([
+      read("routes.txt"),read("trips.txt"),read("stops.txt"),
+      read("calendar.txt"),read("calendar_dates.txt"),readGtfsShapes(zip.file("shapes.txt"))
+    ]);
+    gtfsStopTimesFile=zip.file("stop_times.txt");
+    gtfsStopTimesByTrip.clear(); gtfsStopTimesLoads.clear(); gtfsStopsById=null;
+    stopDepartureCache.clear();
+    if (!routes.length || !trips.length || !gtfsStopTimesFile) throw new Error("Brak wymaganych plików GTFS");
+    if(stopLayer) stopLayer.clearLayers();
+    stopMarkers.clear();
+    stopClusterMarkers.clear();
+    stopSpatialIndex=null;
+    stopSpatialIndexSource=null;
+    gtfs={routes,trips,stops,calendar,calendarDates};
+    gtfsShapes=shapes;
+    gtfsLoaded=true;
+    renderStopMarkers();
+    status.textContent=routes.length+" linii · "+trips.length+" kursów · "+gtfsShapes.size+" tras"+
+      (fromCache?" · zapisany cache":"");
+    renderDutyLines();
+    if(selectedVehicle) selectVehicle(selectedVehicle);
+  } catch(error) {
+    gtfsLoaded=false;
+    status.textContent="Nie udało się pobrać rozkładów: "+error.message;
+    $("dutyLines").innerHTML='<div class="duty-empty">Oficjalny plik rozkładowy ZTM jest chwilowo niedostępny. Spróbuj odświeżyć stronę później.</div>';
+  }
+}
+
+function renderDutyLines() {
+  const host=$("dutyLines");
+  if (!host) return;
+  if (!gtfsLoaded) {
+    host.innerHTML='<div class="duty-empty">Oczekiwanie na oficjalne dane GTFS…</div>';
+    return;
+  }
+  const date=$("dutyDate").value;
+  const services=activeGtfsServices(date);
+  const search=$("dutySearch").value.trim().toLowerCase();
+  const routeMap=new Map(gtfs.routes.map(r=>[r.route_id,r]));
+  const activeTrips=gtfs.trips.filter(t=>services.has(t.service_id) && dutyFromTripId(t.trip_id));
+  const groups=new Map();
+  activeTrips.forEach(trip=>{
+    const route=routeMap.get(trip.route_id);
+    if (!route) return;
+    const name=route.route_short_name || route.route_id;
+    if (search && !name.toLowerCase().includes(search)) return;
+    const duty=dutyFromTripId(trip.trip_id);
+    const key=route.route_id+"::"+duty;
+    if (!groups.has(route.route_id)) groups.set(route.route_id,{route,name,duties:new Map()});
+    const group=groups.get(route.route_id);
+    if (!group.duties.has(duty)) group.duties.set(duty,[]);
+    group.duties.get(duty).push(trip);
+  });
+  const sorted=[...groups.values()].sort((a,b)=>a.name.localeCompare(b.name,"pl",{numeric:true}));
+  if (!sorted.length) {
+    host.innerHTML='<div class="duty-empty">Brak linii lub brygad dla wybranego dnia.</div>';
+    return;
+  }
+  host.replaceChildren();
+  sorted.forEach(group=>{
+    const line=document.createElement("div"); line.className="duty-line";
+    const toggle=document.createElement("button"); toggle.className="duty-line-button"; toggle.type="button";
+    const left=document.createElement("span"); left.className="duty-line-name"; left.textContent="Linia "+group.name;
+    const right=document.createElement("span"); right.className="duty-line-meta";
+    right.textContent=group.duties.size+" brygad  "+(expandedDutyRoute===group.route.route_id?"⌃":"⌄");
+    toggle.append(left,right);
+    toggle.addEventListener("click",()=>{
+      expandedDutyRoute=expandedDutyRoute===group.route.route_id?null:group.route.route_id;
+      renderDutyLines();
+    });
+    line.append(toggle);
+    if (expandedDutyRoute===group.route.route_id) {
+      const list=document.createElement("div"); list.className="duty-task-list";
+      [...group.duties.entries()].sort((a,b)=>a[0].localeCompare(b[0],"pl",{numeric:true})).forEach(([duty,trips])=>{
+        const button=document.createElement("button"); button.type="button"; button.className="duty-task-button";
+        if (selectedDutyKey===group.route.route_id+"::"+duty) button.classList.add("active");
+        const first=trips.map(t=>t.trip_id).sort()[0];
+        const label=document.createElement("strong"); label.textContent="Brygada "+duty;
+        const meta=document.createElement("span"); meta.className="duty-task-meta"; meta.textContent=trips.length+" kursów  ›";
+        button.append(label,meta);
+        button.addEventListener("click",()=>showDutySchedule(group.route,duty,trips));
+        list.append(button);
+      });
+      line.append(list);
+    }
+    host.append(line);
+  });
+}
+
+async function showDutySchedule(route,duty,trips) {
+  selectedDutyKey=route.route_id+"::"+duty;
+  const host=$("dutyDetail");
+  $("dutyDetailTitle").textContent="Linia "+(route.route_short_name||route.route_id)+" · brygada "+duty;
+  $("dutyDetailMeta").textContent=trips.length+" kursów · "+$("dutyDate").value;
+  host.innerHTML='<div class="duty-empty">Wczytywanie rozkładu wybranej brygady…</div>';
+  renderDutyLines();
+
+  try {
+    if (!gtfsStopTimesFile) throw new Error("Brak pliku czasów przystanków");
+    if (gtfsStopTimesLoading) throw new Error("Trwa już wczytywanie innego rozkładu");
+    gtfsStopTimesLoading=true;
+
+    const wanted=new Set(trips.map(t=>t.trip_id));
+    const tripStops=new Map();
+    let indexes=null;
+    await scanGtfsStopTimes((cols,headers)=>{
+      if(!indexes) {
+        indexes={trip_id:headers.indexOf("trip_id"),arrival_time:headers.indexOf("arrival_time"),departure_time:headers.indexOf("departure_time"),stop_id:headers.indexOf("stop_id"),stop_sequence:headers.indexOf("stop_sequence")};
+        if(Object.values(indexes).some(i=>i<0)) throw new Error("Brak wymaganych kolumn stop_times.txt");
+      }
+      const tripId=cols[indexes.trip_id];
+      if(!wanted.has(tripId)) return;
+      if(!tripStops.has(tripId)) tripStops.set(tripId,[]);
+      tripStops.get(tripId).push({arrival_time:cols[indexes.arrival_time],departure_time:cols[indexes.departure_time],stop_id:cols[indexes.stop_id],stop_sequence:Number(cols[indexes.stop_sequence])});
+    });
+    gtfsStopTimesLoading=false;
+
+    const stopMap=new Map(gtfs.stops.map(stop=>[stop.stop_id,stop]));
+    const ordered=[...trips].sort((a,b)=>{
+      const ta=(tripStops.get(a.trip_id)||[])[0]?.departure_time || "99:99:99";
+      const tb=(tripStops.get(b.trip_id)||[])[0]?.departure_time || "99:99:99";
+      return ta.localeCompare(tb);
+    });
+
+    host.replaceChildren();
+    ordered.forEach((trip,index)=>{
+      const stops=(tripStops.get(trip.trip_id)||[]).sort((a,b)=>a.stop_sequence-b.stop_sequence);
+      const section=document.createElement("details");
+      section.className="duty-trip duty-trip-collapsible";
+      const summary=document.createElement("summary");
+      summary.className="duty-trip-head";
+      const title=document.createElement("strong");
+      title.textContent="Kurs "+(index+1);
+      const span=document.createElement("span");
+      const first=stops[0],last=stops[stops.length-1];
+      span.textContent=(first?.departure_time||first?.arrival_time||"—")+" – "+(last?.arrival_time||last?.departure_time||"—")+" · "+stops.length+" przystanków";
+      summary.append(title,span);
+      section.append(summary);
+
+      // Przystanki tworzymy dopiero po rozwinięciu pojedynczego kursu.
+      let rendered=false;
+      section.addEventListener("toggle",()=>{
+        if(!section.open || rendered) return;
+        rendered=true;
+        const fragment=document.createDocumentFragment();
+        stops.forEach(st=>{
+          const row=document.createElement("div"); row.className="duty-stop";
+          const time=document.createElement("span"); time.className="duty-stop-time";
+          time.textContent=st.departure_time||st.arrival_time||"—";
+          const stop=document.createElement("span"); stop.className="duty-stop-name";
+          stop.textContent=stopMap.get(st.stop_id)?.stop_name||st.stop_id;
+          row.append(time,stop); fragment.append(row);
+        });
+        section.append(fragment);
+      });
+      host.append(section);
+    });
+    if(!ordered.length) host.innerHTML='<div class="duty-empty">Brak kursów dla wybranej brygady.</div>';
+    $("dutyDetailPanel").scrollIntoView({behavior:"smooth",block:"start"});
+  } catch(error) {
+    gtfsStopTimesLoading=false;
+    console.error("Błąd rozkładu brygadowego:",error);
+    host.innerHTML='<div class="duty-empty">Nie udało się wczytać rozkładu tej brygady: '+String(error.message||error)+'</div>';
+  }
+}
+
+/* NAWIGACJA */
+
+function showPage(page) {
+
+const titles = {
+map:"Mapa pojazdów",
+vehicles:"Wszystkie pojazdy",
+duties:"Rozkłady brygadowe",
+info:"Informacje"
+};
+
+if (!titles[page]) return;
+
+$("pageTitle").textContent = titles[page];
+
+document.querySelectorAll(".page").forEach(section=>{
+section.classList.remove("active");
+});
+
+$("page-"+page).classList.add("active");
+
+document.querySelectorAll(".nav button").forEach(button=>{
+
+button.classList.toggle(
+"active",
+button.dataset.page === page
+);
+
+});
+
+if (page === "map" && mapReady) {
+
+setTimeout(()=>{
+map.invalidateSize();
+},100);
+
+}
+
+if (page === "vehicles") {
+renderVehicles();
+}
+if (page === "duties") {
+renderDutyLines();
+}
+
+window.scrollTo({
+top:0,
+behavior:"smooth"
+});
+
+}
+
+/* OBSŁUGA PRZYCISKÓW */
+
+document.querySelectorAll(".nav button").forEach(button=>{
+
+button.addEventListener("click",()=>{
+showPage(button.dataset.page);
+});
+
+});
+
+$("refresh").addEventListener("click",loadData);
+$("dutySearch").addEventListener("input",renderDutyLines);
+$("stopSearch").addEventListener("input",searchStops);
+MAP_FILTERS.forEach(filter=>{
+  $(filter.id).addEventListener("change",applyMapFilters);
+});
+$("clearMapFilters").addEventListener("click",clearMapFilters);
+$("dutyDate").addEventListener("change",()=>{
+  selectedDutyKey=null;
+  $("dutyDetailTitle").textContent="Rozkład brygadowy";
+  $("dutyDetailMeta").textContent="Wybierz brygadę";
+  $("dutyDetail").textContent="Tutaj pojawi się rozkład wybranej brygady.";
+  renderDutyLines();
+});
+
+$("search").addEventListener("input",renderVehicles);
+
+$("search2").addEventListener("input",renderVehicles);
+document.querySelectorAll(".sort-button").forEach(button=>{
+  button.addEventListener("click",()=>{
+    vehicleSortMode=button.dataset.sort;
+    document.querySelectorAll(".sort-button").forEach(item=>{
+      const active=item.dataset.sort===vehicleSortMode;
+      item.classList.toggle("active",active);
+      item.setAttribute("aria-pressed",String(active));
+    });
+    renderVehicles();
+  });
+  button.setAttribute("aria-pressed",String(button.dataset.sort===vehicleSortMode));
+});
+
+
+/* START */
+
+initMap();
+
+$("appVersion").textContent=APP_VERSION;
+$("closeVehicleDetails").addEventListener("click",clearVehicleSelection);
+$("dutyDate").value=new Date().toLocaleDateString("en-CA");
+loadGtfs();
+loadVehicleDatabase();
+loadData();
+
+setInterval(loadData,20000);
+
+</script>
+
+</body>
+</html>

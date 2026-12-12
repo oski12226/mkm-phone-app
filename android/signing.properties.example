@@ -1,0 +1,4 @@
+storeFile=C:\\path\\to\\GdanskTransit-release.jks
+storePassword=replace-with-local-secret
+keyAlias=gdansk-transit-release
+keyPassword=replace-with-local-secret
